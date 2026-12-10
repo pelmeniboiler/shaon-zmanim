@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">שעון.zmanim</string>
+    <string name="settings">הגדרות</string>
+    <string name="jerusalem">ירושלים</string>
+    <string name="my_location">המקום שלי</string>
+    <string name="polar">— קוטב —</string>
+    <string name="chalakim_fmt">%1$04d חלקים</string>
+    <string name="sun_fmt">הנץ %1$s · שקיעה %2$s</string>
+    <string name="zmaniyot">שעות זמניות</string>
+    <string name="tefilot">תפילות</string>
+    <string name="open_text">נוסח</string>
+    <string name="sections">חלקים</string>
+    <string name="shacharit">שחרית</string>
+    <string name="mincha">מנחה</string>
+    <string name="maariv">ערבית</string>
+    <string name="shacharit_window">מהנץ עד סוף שעה ד׳ (בדיעבד עד חצות, ו׳)</string>
+    <string name="mincha_window">ממנחה גדולה, ו׳½, עד השקיעה, י״ב</string>
+    <string name="maariv_window">בלילה, מהשקיעה; לכתחילה עד חצות הלילה</string>
+    <string name="allow_notifications">לאפשר התראות</string>
+    <string name="molad_line">מולד %1$s: %2$s %3$s (%4$d שעות %5$d חלקים מ־18:00)</string>
+    <string name="next_zman">הבא: %1$s (%2$s)</string>
+    <string name="hour_day">שעה %1$s׳ ביום</string>
+    <string name="hour_night">שעה %1$s׳ בלילה</string>
+    <string name="zman_now">עכשיו (%1$s שעות זמניות)</string>
+    <string name="zman_in">בעוד %1$d דקות (%2$s שעות זמניות)</string>
+    <string name="candles_shabbat">הדלקת נרות: שבת</string>
+    <string name="candles_yomtov">הדלקת נרות: יום טוב</string>
+    <string name="candles_text">השקיעה בעוד %1$d דקות.</string>
+    <string name="ch_zmanim">זמנים</string>
+    <string name="ch_hours">שעות זמניות</string>
+    <string name="ch_shabbat">שבת ויום טוב</string>
+    <string name="ch_clock">שעון קבוע</string>
+    <string name="named_zmanim">התראה לפני הזמנים</string>
+    <string name="lead_fmt">כמה לפני: %1$d דקות</string>
+    <string name="hours_toggle">בתחילת כל שעה זמנית</string>
+    <string name="ongoing_toggle">השעון קבוע בהתראות</string>
+    <string name="shabbat_yomtov">שבת ויום טוב</string>
+    <string name="candles_toggle">הדלקת נרות</string>
+    <string name="candle_min_fmt">הדלקת נרות: %1$d דקות לפני השקיעה</string>
+    <string name="molad_toggle">המולד, בערב שבת מברכים</string>
+    <string name="quiet_toggle">שום דבר אחר בשבת וביום טוב</string>
+    <string name="havdalah_fmt">שקט עד %1$d דקות אחרי השקיעה</string>
+    <string name="exact_off">ההתראות המדויקות כבויות, ולכן התראות עלולות לאחר בכמה דקות.</string>
+    <string name="exact_allow">לאפשר התראות מדויקות</string>
+    <string name="about">השעון של pelmeniboiler.github.io: היום והלילה מחולקים כל אחד ל־12 שעות זמניות (הגר״א), 1080 חלקים לשעה. התפילות: סידור מצודה (1981), עם התרגום האנגלי של סידור מצודה הלינארי מאת אברהם דייוויס, CC-BY, מספריא; השמות מקופים. גופנים: EB Garamond ו־Frank Ruhl Libre‏ (SIL OFL).</string>
+</resources>

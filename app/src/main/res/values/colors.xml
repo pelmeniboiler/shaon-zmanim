@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The theme's two colours: the site's light theme; at night, its dark one. -->
+<resources>
+    <color name="paper">#FFFFFF</color>
+    <color name="ink">#000000</color>
+</resources>

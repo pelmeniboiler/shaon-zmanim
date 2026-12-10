@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">shaon.zmanim</string>
+    <string name="settings">Settings</string>
+    <string name="jerusalem">Jerusalem</string>
+    <string name="my_location">My location</string>
+    <string name="polar">— polar —</string>
+    <string name="chalakim_fmt">%1$04d chalakim</string>
+    <string name="sun_fmt">Netz %1$s · Shkia %2$s</string>
+    <string name="zmaniyot">Sha\'ot Zmaniyot</string>
+    <string name="tefilot">Tefilot</string>
+    <string name="open_text">Text</string>
+    <string name="sections">Sections</string>
+    <string name="shacharit">Shacharit</string>
+    <string name="mincha">Mincha</string>
+    <string name="maariv">Maariv</string>
+    <string name="shacharit_window">From netz until the end of hour 4 (after the fact, until chatzot, 6)</string>
+    <string name="mincha_window">From Mincha Gedola, 6½, until shkia, 12</string>
+    <string name="maariv_window">At night, from shkia; before chatzot of the night is best</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="molad_line">Molad %1$s: %2$s %3$s (%4$d hours %5$d chalakim from 6pm)</string>
+    <string name="next_zman">next: %1$s (%2$s)</string>
+    <string name="hour_day">Hour %1$s׳ of the day</string>
+    <string name="hour_night">Hour %1$s׳ of the night</string>
+    <string name="zman_now">Now (%1$s sha\'ot zmaniyot)</string>
+    <string name="zman_in">In %1$d minutes (%2$s sha\'ot zmaniyot)</string>
+    <string name="candles_shabbat">Candle lighting: Shabbat</string>
+    <string name="candles_yomtov">Candle lighting: Yom Tov</string>
+    <string name="candles_text">Shkia in %1$d minutes.</string>
+    <string name="ch_zmanim">Zmanim</string>
+    <string name="ch_hours">Sha\'ot zmaniyot</string>
+    <string name="ch_shabbat">Shabbat and Yom Tov</string>
+    <string name="ch_clock">Ongoing clock</string>
+    <string name="named_zmanim">Notify before the zmanim</string>
+    <string name="lead_fmt">How long before: %1$d minutes</string>
+    <string name="hours_toggle">At the start of every sha\'ah zmanit</string>
+    <string name="ongoing_toggle">Keep the clock in the notifications</string>
+    <string name="shabbat_yomtov">Shabbat and Yom Tov</string>
+    <string name="candles_toggle">Candle lighting</string>
+    <string name="candle_min_fmt">Candle lighting: %1$d minutes before shkia</string>
+    <string name="molad_toggle">The molad, on erev Shabbat Mevarchim</string>
+    <string name="quiet_toggle">Nothing else on Shabbat and Yom Tov</string>
+    <string name="havdalah_fmt">Quiet until %1$d minutes after shkia</string>
+    <string name="exact_off">Exact alarms are off, so notifications may come a few minutes late.</string>
+    <string name="exact_allow">Allow exact alarms</string>
+    <string name="about">The clock of pelmeniboiler.github.io: the daylight and the night each divided into 12 sha\'ot zmaniyot (GRA), 1080 chalakim to the hour. The tefilot: the Metsudah siddur (1981), with the English of the Metsudah linear siddur by Avrohom Davis, CC-BY, from Sefaria; the Names are hyphenated. Fonts: EB Garamond and Frank Ruhl Libre (SIL OFL).</string>
+</resources>

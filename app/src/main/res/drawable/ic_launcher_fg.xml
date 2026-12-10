@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher's dial: א at the top, the hand turned back, black on white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:fillColor="#00000000"
+        android:pathData="M54,54m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="3"
+        android:pathData="M54,26v6M54,76v6M26,54h6M76,54h6M40,29.8l3,5.2M68,29.8l-3,5.2M29.8,40l5.2,3M78.2,40l-5.2,3M29.8,68l5.2,-3M78.2,68l-5.2,-3M40,78.2l3,-5.2M68,78.2l-3,-5.2" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M54,54L38,38" />
+    <path android:fillColor="#FF000000" android:pathData="M54,54m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+</vector>
