@@ -99,7 +99,7 @@ object Sky {
         moon(cv, mx, my, phase, illum)
         // The terminator: keep the night only on its own side of the line through the horizon's centre.
         val nx = cos(ma).toFloat(); val ny = -sin(ma).toFloat()
-        mask.shader = LinearGradient(-nx * 7f, cy - ny * 7f, nx * 7f, cy + ny * 7f, 0, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
+        mask.shader = LinearGradient(0f, cy, nx * 8f, cy + ny * 8f, 0, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
         cv.drawRect(box, mask)
         cv.restore()
         fill.shader = null
