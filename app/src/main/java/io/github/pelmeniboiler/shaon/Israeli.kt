@@ -7,7 +7,7 @@ package io.github.pelmeniboiler.shaon
  */
 object Israeli {
     private val WORDS = mapOf(
-        "adonoy" to "adonai", "shabbos" to "shabbat", "shabbosos" to "shabbatot", "maseches" to "masechet",
+        "adonoy" to "adonai", "adonay" to "adonai", "shabbos" to "shabbat", "shabbosos" to "shabbatot", "maseches" to "masechet",
         "masechcs" to "masechet", "berachos" to "berachot", "birkas" to "birkat", "birchas" to "birkat",
         "atzeres" to "atzeret", "atseres" to "atzeret", "avos" to "avot", "sukkos" to "sukkot",
         "shacharis" to "shacharit", "metsudas" to "metsudat", "shavuos" to "shavuot", "matzos" to "matzot",

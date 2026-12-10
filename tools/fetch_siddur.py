@@ -68,13 +68,17 @@ def hyphenate(s):
     s = ADNAI.sub(lambda m: (m.group(1) or '') + YUD + YUD, s)
     s = ELOH.sub(lambda m: (m.group(1) or '') + m.group(2) + QOF, s)
     s = KEL.sub(lambda m: (m.group(1) or '') + QOF + m.group(2) + LAMED, s)
+    s = s.replace(ALEF + LAMED + ' ' + MEM + LAMED + ALEF + ' ', QOF + LAMED + ' ' + MEM + LAMED + ALEF + ' ')  # an unpointed title: El Maleh
     s = SHADAI.sub(lambda m: (m.group(1) or '') + m.group(2) + QOF + m.group(3), s)
     return s
 
 # English: the same rule in every language.
 EN_NAME = re.compile(r'\b' + 'G' + r'o(d)\b')
 EN_ELOH = re.compile(r'\b(E)' + 'lo' + 'h' + r'(im|eynu|einu|ai)\b', re.I)
+# The prayer's name, as its own text writes it (קֵל מָלֵא רַחֲמִים).
+EN_KEL = re.compile(r'\bEl (Maleh|Malei|Male)\b')
 def hyphenate_en(s):
+    s = EN_KEL.sub(lambda m: 'Kel ' + m.group(1), s)
     s = EN_NAME.sub('G-d', s)
     return EN_ELOH.sub(lambda m: m.group(1) + 'lok' + m.group(2), s)
 
