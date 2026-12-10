@@ -76,4 +76,5 @@
     <string name="about_title">About</string>
     <string name="setup_lead">Choose the place and the siddur.</string>
     <string name="setup_later">Change any of this later in Settings.</string>
+    <string name="clock">Clock</string>
 </resources>

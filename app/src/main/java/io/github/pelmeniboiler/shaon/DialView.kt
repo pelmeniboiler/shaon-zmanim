@@ -30,7 +30,7 @@ class DialView(c: Context) : View(c) {
     private val ink = pal.onSurface
     private val paper = pal.surface
     /** The face, its marks and letters, the zman dots and the hand: in e-ink the two colours; modern, Material's roles. */
-    private val face = if (eink) paper else pal.container
+    private val face = if (eink) paper else pal.card
     private val rim = if (eink) ink else pal.outlineVariant
     private val tick = if (eink) ink else pal.onSurfaceVariant
     private val hand = if (eink) ink else pal.primary
@@ -45,6 +45,8 @@ class DialView(c: Context) : View(c) {
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ink; typeface = Ui.frank(c); textAlign = Paint.Align.CENTER; textSize = 15f
     }
+
+    private companion object { const val R_FACE = 79f }
 
     override fun onMeasure(w: Int, h: Int) {
         // As wide as it may be (upright, the screen's width), but never taller than most of the screen.
@@ -65,22 +67,42 @@ class DialView(c: Context) : View(c) {
     override fun onDraw(cv: Canvas) {
         val s = width / 220f
         cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
-        // The rim (.zman-rim: the background, a 2.5 stroke), the ticks (2) and the letters (15px).
-        fill.color = face; cv.drawCircle(0f, 0f, 104f, fill)
-        stroke.strokeWidth = if (eink) 2.5f else 1.5f; stroke.color = rim; cv.drawCircle(0f, 0f, 104f, stroke)
-        for (i in 0 until 12) {
-            val a = ang(i.toDouble())
-            line(cv, x(a, 96.0), y(a, 96.0), x(a, 88.0), y(a, 88.0), 2f, tick)
-            cv.drawText(Zmanim.HOUR_LETTERS[i], x(a, 74.0), y(a, 74.0) + 5f, letters)
+        if (eink) {
+            // The rim (.zman-rim: the background, a 2.5 stroke), the ticks (2) and the letters (15px).
+            fill.color = face; cv.drawCircle(0f, 0f, 104f, fill)
+            stroke.strokeWidth = 2.5f; stroke.color = rim; cv.drawCircle(0f, 0f, 104f, stroke)
+            for (i in 0 until 12) {
+                val a = ang(i.toDouble())
+                line(cv, x(a, 96.0), y(a, 96.0), x(a, 88.0), y(a, 88.0), 2f, tick)
+                cv.drawText(Zmanim.HOUR_LETTERS[i], x(a, 74.0), y(a, 74.0) + 5f, letters)
+            }
+        } else {
+            // One UI's stopwatch, a little: a bright disc floating on a soft shadow, a ring of fine
+            // ticks around it (six to a sha'ah, one for every ten of its minutes), the letters within.
+            fill.color = face
+            fill.setShadowLayer(7f, 0f, 2.5f, Ui.alpha(0xFF000000.toInt(), if (Ui.night(context)) .5f else .13f))
+            cv.drawCircle(0f, 0f, R_FACE, fill)
+            fill.clearShadowLayer()
+            for (i in 0 until 72) {
+                val a = ang(i / 6.0); val major = i % 6 == 0
+                line(cv, x(a, if (major) 87.0 else 90.0), y(a, if (major) 87.0 else 90.0), x(a, 100.0), y(a, 100.0),
+                    if (major) 2.4f else 1.1f, if (major) tick else Ui.alpha(tick, .45f))
+            }
+            for (i in 0 until 12) {
+                val a = ang(i.toDouble())
+                cv.drawText(Zmanim.HOUR_LETTERS[i], x(a, 64.0), y(a, 64.0) + 5f, letters)
+            }
         }
         val n = now
         fill.color = hand
         if (n != null && n.period.day) for (z in Zmanim.Zman.entries) {
             if (z.hours <= 0 || z.hours >= 12) continue
             val a = ang(z.hours)
-            cv.drawCircle(x(a, 83.0), y(a, 83.0), if (z == Zmanim.Zman.CHATZOT) 3f else 2.1f, fill)
+            cv.drawCircle(x(a, if (eink) 83.0 else 83.5), y(a, if (eink) 83.0 else 83.5), if (z == Zmanim.Zman.CHATZOT) 3f else 2.1f, fill)
         }
         if (n != null) {
+            // Within the modern face, the aperture and the subdials a little smaller.
+            cv.save(); if (!eink) cv.scale(.8f, .8f)
             aperture(cv, n)
             // Chalakim (left): coarse hand by the hour's 1080, fine hand by the 90 within.
             subdial(cv, -35f) {
@@ -98,10 +120,19 @@ class DialView(c: Context) : View(c) {
                 val a = ang(n.regaim / 76 * 12)
                 line(cv, 0f, 0f, x(a, 15.0), y(a, 15.0), 2f, subMark)
             }
-            // The hand (3, round, to 78) and the hub (4).
+            cv.restore()
             val a = ang(n.hourF)
-            line(cv, 0f, 0f, x(a, 78.0), y(a, 78.0), 3f, hand)
-            fill.color = hand; cv.drawCircle(0f, 0f, 4f, fill)
+            if (eink) {
+                // The hand (3, round, to 78) and the hub (4).
+                line(cv, 0f, 0f, x(a, 78.0), y(a, 78.0), 3f, hand)
+                fill.color = hand; cv.drawCircle(0f, 0f, 4f, fill)
+            } else {
+                // A long, fine hand through the hub, out over the ticks; the hub a ring.
+                val back = a + Math.PI
+                line(cv, x(back, 14.0), y(back, 14.0), x(a, 101.0), y(a, 101.0), 2.2f, hand)
+                fill.color = hand; cv.drawCircle(0f, 0f, 5f, fill)
+                fill.color = face; cv.drawCircle(0f, 0f, 1.8f, fill)
+            }
         }
         cv.restore()
     }

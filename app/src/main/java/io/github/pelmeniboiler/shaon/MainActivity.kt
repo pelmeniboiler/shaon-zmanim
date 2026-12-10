@@ -29,6 +29,8 @@ class MainActivity : Activity() {
     private lateinit var dial: DialView
     private lateinit var hour: TextView
     private lateinit var parts: TextView
+    private lateinit var chalakimN: TextView
+    private lateinit var regaimN: TextView
     private lateinit var date: TextView
     private lateinit var parshaView: TextView
     private lateinit var where: TextView
@@ -80,9 +82,11 @@ class MainActivity : Activity() {
         place.setOnClickListener { open(Intent(c, SettingsActivity::class.java)) }
         top.addView(place, Ui.wrap())
         top.addView(android.view.View(c), Ui.weight())
-        top.addView(Ui.iconButton(c, Icon.Kind.BOOK, getString(R.string.siddur)) { open(Intent(c, SiddurActivity::class.java)) })
-        top.addView(android.view.View(c), LinearLayout.LayoutParams(Ui.dpi(c, if (e) 8 else 0), 1))
-        top.addView(Ui.iconButton(c, Icon.Kind.GEAR, getString(R.string.settings)) { open(Intent(c, SettingsActivity::class.java)) })
+        if (e) {
+            top.addView(Ui.iconButton(c, Icon.Kind.BOOK, getString(R.string.siddur)) { open(Intent(c, SiddurActivity::class.java)) })
+            top.addView(android.view.View(c), LinearLayout.LayoutParams(Ui.dpi(c, 8), 1))
+            top.addView(Ui.iconButton(c, Icon.Kind.GEAR, getString(R.string.settings)) { open(Intent(c, SettingsActivity::class.java)) })
+        }
         col.addView(top, Ui.full())
 
         // The dial, and the readouts: under it when the phone is upright, beside it when it lies.
@@ -92,11 +96,26 @@ class MainActivity : Activity() {
         val read = Ui.column(c).apply { gravity = Gravity.CENTER_HORIZONTAL }
         fun centred(v: TextView) = v.apply { gravity = Gravity.CENTER }
         hour = centred(Ui.text(c, "", 56f, face = Ui.frank(c), bold = e))
-        parts = centred(Ui.text(c, "", 16f, color = pal.onSurfaceVariant)).apply { fontFeatureSettings = "tnum" }
+        parts = centred(Ui.text(c, "", 16f, color = pal.onSurfaceVariant)).apply { fontFeatureSettings = "tnum"; visibility = View.GONE }
+        // The chalakim and regaim, as figures: the number large, its name under it.
+        val stats = Ui.row(c).apply { gravity = Gravity.CENTER }
+        fun stat(label: Int): TextView {
+            val box = Ui.column(c).apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(Ui.dpi(c, 18), 0, Ui.dpi(c, 18), 0) }
+            val num = Ui.text(c, "", if (e) 30f else 34f, bold = true).apply {
+                fontFeatureSettings = "tnum"; gravity = Gravity.CENTER
+                if (!e) { typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD); letterSpacing = -.02f }
+            }
+            box.addView(num, Ui.wrap())
+            box.addView(Ui.quiet(c, getString(label), 13f), Ui.wrap())
+            stats.addView(box, Ui.wrap())
+            return num
+        }
+        chalakimN = stat(R.string.chalakim_label); regaimN = stat(R.string.regaim_label)
         date = centred(Ui.text(c, "", 20f, bold = e))
         parshaView = centred(Ui.quiet(c, "", 16f))
         read.addView(hour, Ui.full())
         read.addView(parts, Ui.full())
+        read.addView(stats, Ui.full().apply { topMargin = Ui.dpi(c, 2) })
         read.addView(date, Ui.full().apply { topMargin = Ui.dpi(c, 12) })
         read.addView(parshaView, Ui.full().apply { topMargin = Ui.dpi(c, 2) })
         clock.addView(read, if (wide) Ui.weight().apply { marginStart = Ui.dpi(c, 16); gravity = Gravity.CENTER_VERTICAL }
@@ -153,7 +172,33 @@ class MainActivity : Activity() {
         zCard.addView(details, Ui.full())
         col.addView(zCard, Ui.cardParams(c))
 
-        setContentView(Ui.scroll(c, col))
+        if (e) setContentView(Ui.scroll(c, col)) else {
+            // One UI's floating tab bar: the clock, the siddur, settings.
+            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, Ui.dpi(c, 112))
+            val frame = android.widget.FrameLayout(c)
+            frame.addView(Ui.scroll(c, col))
+            val pill = Ui.row(c).apply {
+                setPadding(Ui.dpi(c, 8), Ui.dpi(c, 8), Ui.dpi(c, 8), Ui.dpi(c, 8))
+                background = Ui.box(c, pal.card, 0, Ui.dp(c, 100f))
+                elevation = Ui.dp(c, 6f)
+            }
+            fun tab(k: Icon.Kind, label: Int, on: Boolean, go: (() -> Unit)?) {
+                val t = android.widget.FrameLayout(c).apply {
+                    contentDescription = getString(label)
+                    if (on) background = Ui.box(c, Ui.alpha(pal.onSurface, .1f), 0, Ui.dp(c, 100f))
+                    if (go != null) { Ui.pressable(this, Ui.dp(c, 100f)); setOnClickListener { go() } }
+                    addView(iconView(c, k, 24, pal.onSurface), android.widget.FrameLayout.LayoutParams(Ui.dpi(c, 24), Ui.dpi(c, 24), Gravity.CENTER))
+                }
+                pill.addView(t, LinearLayout.LayoutParams(Ui.dpi(c, 72), Ui.dpi(c, 52)).apply { marginStart = Ui.dpi(c, 2); marginEnd = Ui.dpi(c, 2) })
+            }
+            tab(Icon.Kind.CLOCK, R.string.clock, true, null)
+            tab(Icon.Kind.BOOK, R.string.siddur, false) { open(Intent(c, SiddurActivity::class.java)) }
+            tab(Icon.Kind.GEAR, R.string.settings, false) { open(Intent(c, SettingsActivity::class.java)) }
+            frame.addView(pill, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = Ui.dpi(c, 20) })
+            setContentView(frame)
+        }
         renderUpdate()
         Notifier.channels(c)
         Place.refresh(c) { Scheduler.replan(c); render() }
@@ -191,9 +236,11 @@ class MainActivity : Activity() {
         val n = Zmanim.now(t, place.lat, place.lon)
         dial.now = n; dial.t = t; dial.invalidate()
         if (n == null) {
-            hour.text = getString(R.string.polar); parts.text = ""
+            hour.text = getString(R.string.polar); parts.text = ""; chalakimN.text = "—"; regaimN.text = "—"
         } else {
             hour.text = n.letter + "׳"
+            chalakimN.text = String.format(java.util.Locale.ROOT, "%04d", n.chalakim.toInt())
+            regaimN.text = String.format(java.util.Locale.ROOT, "%02d", n.regaim.toInt())
             parts.text = SpannableStringBuilder().apply {
                 bold(this, getString(R.string.chalakim_label), String.format(java.util.Locale.ROOT, "%04d", n.chalakim.toInt()))
                 append("   ")

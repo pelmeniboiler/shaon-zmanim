@@ -39,7 +39,10 @@ object Ui {
         val onSurface: Int, val onSurfaceVariant: Int, val outline: Int, val outlineVariant: Int,
         /** The lunisolar dome's day and night halves. */
         val sky: Int, val night: Int,
-    )
+    ) {
+        /** One UI's touch, in the modern look: the page a soft wash of the accent, the cards on it brighter. */
+        var card = surface; var pageTop = surface; var pageBottom = surface
+    }
 
     fun night(c: Context) = (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
@@ -55,7 +58,21 @@ object Ui {
     fun pal(c: Context): Pal {
         val key = "${eink(c)} ${c.resources.configuration}"
         cached?.let { if (it.first == key) return it.second }
-        return make(c).also { cached = key to it }
+        return make(c).also { p ->
+            if (!eink(c)) {
+                val white = 0xFFFFFFFF.toInt()
+                if (!night(c)) {
+                    p.card = blend(p.surface, white, .8f)
+                    p.pageTop = blend(p.container, p.primaryContainer, .22f)
+                    p.pageBottom = blend(p.container, p.secondaryContainer, .5f)
+                } else {
+                    p.card = p.container
+                    p.pageTop = p.surface
+                    p.pageBottom = blend(p.surface, p.primaryContainer, .22f)
+                }
+            }
+            cached = key to p
+        }
     }
 
     private fun make(c: Context): Pal {
@@ -223,7 +240,7 @@ object Ui {
 
     /** A card: a rounded tonal surface (modern), or a 2px-bordered box (e-ink). */
     fun card(c: Context) = column(c).apply {
-        background = if (eink(c)) box(c, paper(c)) else box(c, pal(c).container, 0, dp(c, 24f))
+        background = if (eink(c)) box(c, paper(c)) else box(c, pal(c).card, 0, dp(c, 26f))
         clipToOutline = true
     }
     fun cardParams(c: Context) = full().apply { topMargin = dpi(c, 12) }
@@ -288,12 +305,14 @@ object Ui {
     /** The window in the look's background, its bars too; in e-ink, no animations. */
     fun window(a: Activity) {
         if (eink(a)) a.window.setWindowAnimations(0)
-        a.window.setBackgroundDrawable(ColorDrawable(paper(a)))
+        val p = pal(a)
+        a.window.setBackgroundDrawable(if (eink(a)) ColorDrawable(paper(a)) else
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(p.pageTop, p.pageBottom)))
         @Suppress("DEPRECATION") run {
-            a.window.statusBarColor = paper(a)
-            a.window.navigationBarColor = paper(a)
+            a.window.statusBarColor = p.pageTop
+            a.window.navigationBarColor = p.pageBottom
         }
-        val lightBars = android.graphics.Color.luminance(paper(a)) > .5f
+        val lightBars = android.graphics.Color.luminance(p.pageTop) > .5f
         @Suppress("DEPRECATION")
         a.window.decorView.systemUiVisibility = if (!lightBars) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -325,7 +344,7 @@ object Ui {
  * the ones that point mirrored in a right-to-left language.
  */
 class Icon(private val c: Context, private val kind: Kind) : Drawable() {
-    enum class Kind { BACK, CHEVRON, EXPAND, COLLAPSE, GEAR, BOOK, PIN, SUNRISE, SUNSET, MOON, DOWNLOAD }
+    enum class Kind { CLOCK, BACK, CHEVRON, EXPAND, COLLAPSE, GEAR, BOOK, PIN, SUNRISE, SUNSET, MOON, DOWNLOAD }
     var color = Ui.ink(c)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
 
@@ -338,6 +357,7 @@ class Icon(private val c: Context, private val kind: Kind) : Drawable() {
         fun l(x1: Float, y1: Float, x2: Float, y2: Float) = cv.drawLine(x1, y1, x2, y2, p)
         fun poly(vararg xy: Float) = cv.drawPath(Path().apply { moveTo(xy[0], xy[1]); for (i in 2 until xy.size step 2) lineTo(xy[i], xy[i + 1]) }, p)
         when (kind) {
+            Kind.CLOCK -> { cv.drawCircle(12f, 13f, 8f, p); poly(12f, 9f, 12f, 13f, 14.5f, 15f); l(10f, 2.5f, 14f, 2.5f) }
             Kind.BACK -> { l(20f, 12f, 4.5f, 12f); poly(11f, 5f, 4f, 12f, 11f, 19f) }
             Kind.CHEVRON -> poly(9f, 5.5f, 15.5f, 12f, 9f, 18.5f)
             Kind.EXPAND -> poly(5.5f, 9f, 12f, 15.5f, 18.5f, 9f)

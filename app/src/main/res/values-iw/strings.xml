@@ -76,4 +76,5 @@
     <string name="about_title">אודות</string>
     <string name="setup_lead">לבחור מקום וסידור.</string>
     <string name="setup_later">אפשר לשנות הכול אחר כך בהגדרות.</string>
+    <string name="clock">שעון</string>
 </resources>
