@@ -8,8 +8,9 @@ night, with 1080 chalakim to the hour. The dial runs counterclockwise with Hebre
 
 - **The clock**: the dial, the hour and chalakim, the Hebrew date (the day begins at shkia), netz and shkia,
   the named zmanim (GRA) in sha'ot zmaniyot, the week's parsha, and the coming molad. In the dial, a lunisolar
-  wheel: the sun rises at its right at netz and sets at its left at shkia, and the moon, drawn at its phase,
-  turns a phase behind it (tested against the sky: `LunisolarTest`). The first run asks once where the zmanim
+  wheel, half day and half night: the sun on the light half rises at its right at netz and sets at its left at
+  shkia; the moon rides the dark half opposite it, up at night, drawn at its phase (light on dark, so the new
+  moon is dark on dark; `LunisolarTest`). The first run asks once where the zmanim
   are for (Jerusalem, or this phone's location, checked quietly each time the app opens), and lets Android ask
   about notifications.
 - **Tefilot**: which one it is time for, and **today's** text of each, Nusach Sefard, **interlinear**: each

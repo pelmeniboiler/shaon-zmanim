@@ -23,21 +23,16 @@ class LunisolarTest {
         for (h in 0 until 12) { assertTrue(Lunisolar.up(Lunisolar.sun(true, h + 0.5))); assertFalse(Lunisolar.up(Lunisolar.sun(false, h + 0.5))) }
     }
 
-    /** Through a month, a moment each day: the moon is where the sky has it. */
-    @Test fun aMonth() {
-        for (k in 1..29) {
-            val p = k / 29.53
-            // At shkia the waxing moon is up, the waning one not yet risen.
-            assertEquals("shkia, phase $p", p < 0.5, Lunisolar.up(Lunisolar.moon(180.0, p)))
-            // At midnight: up from the first quarter to the last.
-            assertEquals("midnight, phase $p", p > 0.25 && p < 0.75, Lunisolar.up(Lunisolar.moon(270.0, p)))
-            // At netz: the waning moon is still up, the waxing one not yet risen.
-            assertEquals("netz, phase $p", p > 0.5, Lunisolar.up(Lunisolar.moon(0.0, p)))
+    /** The moon rides the night half: opposite the sun, so never up with it. */
+    @Test fun moonOppositeTheSun() {
+        for (k in 0 until 96) {
+            val sun = Lunisolar.sun(k < 48, (k % 48) / 4.0)
+            val moon = Lunisolar.moon(sun)
+            assertEquals(180.0, apart(sun, moon), 1e-9)
+            assertFalse("both up at step $k", Lunisolar.up(sun) && Lunisolar.up(moon))
         }
-        assertEquals(90.0, deg(Lunisolar.moon(180.0, 0.25)), 1e-9)   // the first quarter, high at shkia
-        assertEquals(90.0, deg(Lunisolar.moon(270.0, 0.5)), 1e-9)    // the full moon, high at midnight
-        assertEquals(90.0, deg(Lunisolar.moon(0.0, 0.75)), 1e-9)     // the last quarter, high at netz
-        assertEquals(0.0, deg(Lunisolar.moon(0.0, 0.0)), 1e-9)       // the new moon rises with the sun
+        assertEquals(90.0, deg(Lunisolar.moon(Lunisolar.sun(false, 6.0))), 1e-9)   // chatzot halayla: the moon at the top
+        assertEquals(0.0, deg(Lunisolar.moon(Lunisolar.sun(true, 12.0))), 1e-9)   // shkia: the moon rising at the right
     }
 
     /** The phase against eclipses (the moon is exactly new at a solar one, full at a lunar one); the mean moon may stray half a day. */
@@ -50,18 +45,14 @@ class LunisolarTest {
         near(0.5, phase("2025-03-14T06:55:00Z"))
     }
 
-    /** The real clock, in Jerusalem: the full moon of 24 December 2026 near the top at chatzot halayla, below at noon. */
+    /** The real clock, in Jerusalem: by day the sun is up and the moon down; by night the other way. */
     @Test fun inJerusalem() {
         val (lat, lon) = JERUSALEM
-        fun moonAt(s: String): Double {
-            val t = Instant.parse(s).toEpochMilli()
+        for (iso in listOf("2026-12-10T09:40:00Z", "2026-12-23T21:40:00Z", "2026-12-31T04:30:00Z", "2026-12-31T13:00:00Z")) {
+            val t = Instant.parse(iso).toEpochMilli()
             val n = Zmanim.now(t, lat, lon)!!
-            return Lunisolar.moon(Lunisolar.sun(n), Zmanim.moonPhase(t))
+            assertEquals(iso, n.period.day, Lunisolar.up(Lunisolar.sun(n)))
+            assertEquals(iso, !n.period.day, Lunisolar.up(Lunisolar.moon(Lunisolar.sun(n))))
         }
-        assertTrue(apart(90.0, moonAt("2026-12-23T21:40:00Z")) < 20)   // about midnight (UTC+2)
-        assertFalse(Lunisolar.up(moonAt("2026-12-24T09:40:00Z")))      // noon
-        // A week on, the last quarter: risen by about midnight, high at netz.
-        assertTrue(Lunisolar.up(moonAt("2026-12-31T04:30:00Z")))
-        assertFalse(Lunisolar.up(moonAt("2026-12-31T15:00:00Z")))    // afternoon: not yet risen
     }
 }

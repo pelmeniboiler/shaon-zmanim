@@ -14,12 +14,12 @@ import kotlin.math.sin
  * The site's dial (#zman-dial, viewBox -110 -110 220 220): counterclockwise, Hebrew letters, א at
  * the top; dots at the day's zmanim; two inverted subdials, the chalakim (a coarse hand over 12
  * marks of 90, a fine hand within them) and the regaim; the hand and the hub. Where the site draws
- * the sun or the moon, an aperture: a lunisolar wheel. A 24-hour wheel turns behind a dome with
- * the sun on it, rising at the right of the horizon at netz and setting at the left at shkia, each
- * half of the turn twelve sha'ot zmaniyot (a watch's wheel would turn evenly: this one can follow
- * the day); within it, on a track of its own (as a lunisolar watch has it, so the two never cover
- * each other), a lunar wheel holds the moon, drawn at its phase, a phase's turn behind the sun,
- * so it rises with the sun at the molad and opposite it at the full moon. Redrawn, never animated.
+ * the sun or the moon, an aperture: a lunisolar wheel. A 24-hour wheel turns behind a dome: its
+ * day half light, with the sun, rising at the right of the horizon at netz and setting at the left
+ * at shkia; its night half dark, with the moon opposite the sun. Each half of the turn is twelve
+ * sha'ot zmaniyot (a watch's wheel would turn evenly: this one can follow the day). By day the sun
+ * is up, by night the moon, at its phase: its lit part light on the dark half, so the new moon is
+ * dark on dark. Redrawn, never animated.
  */
 class DialView(c: Context) : View(c) {
     var now: Zmanim.Now? = null
@@ -29,6 +29,9 @@ class DialView(c: Context) : View(c) {
     private val paper = Ui.paper(c)
     /** Dark theme: the text colour is the brighter, so the moon's lit part is drawn in it (as the site does). */
     private val dark = android.graphics.Color.luminance(ink) > android.graphics.Color.luminance(paper)
+    /** The theme's two colours by brightness: the day half and the moon's light; the night half and the sun. */
+    private val light = if (dark) ink else paper
+    private val darkC = if (dark) paper else ink
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -109,16 +112,18 @@ class DialView(c: Context) : View(c) {
         val cy = -26f; val r = 30f
         val dome = RectF(-r, cy - r, r, cy + r)
         val window = Path().apply { moveTo(-r, cy); arcTo(dome, 180f, 180f); close() }
-        fill.color = paper; cv.drawPath(window, fill)
         // The wheel, in degrees counterclockwise from the right of the horizon: the day's half above it.
         val sun = Lunisolar.sun(n)
         val phase = Zmanim.moonPhase(t)
-        val moon = Lunisolar.moon(sun, phase)
-        // Two tracks: the sun on the outer, the moon on the inner; at the molad one stands under the other.
-        val outer = 21.5; val inner = 8.5
+        val moon = Lunisolar.moon(sun)
+        val track = 19.0
         cv.save(); cv.clipPath(window)
-        body(cv, sun, outer, cy) { sunDisc(cv) }
-        body(cv, moon, inner, cy) { moonDisc(cv, phase, 5.5f) }
+        fill.color = light; cv.drawPath(window, fill)
+        // The night half: the half-turn centred on the moon (on the screen y runs down, so angles turn the other way).
+        fill.color = darkC
+        cv.drawArc(RectF(-2 * r, cy - 2 * r, 2 * r, cy + 2 * r), (-moon - 90).toFloat(), 180f, true, fill)
+        body(cv, sun, track, cy) { sunDisc(cv) }
+        body(cv, moon, track, cy) { moonDisc(cv, phase, 6.5f) }
         cv.restore()
         stroke.color = ink; stroke.strokeWidth = 1.5f
         cv.drawArc(dome, 180f, 180f, false, stroke)
@@ -130,20 +135,17 @@ class DialView(c: Context) : View(c) {
         cv.save(); cv.translate((cos(a) * r).toFloat(), cy - (sin(a) * r).toFloat()); draw(); cv.restore()
     }
 
-    /** .dn-sun, three quarters of the site's size: a disc and eight rays. */
+    /** .dn-sun, three quarters of the site's size: a disc and eight rays, dark on the day half. */
     private fun sunDisc(cv: Canvas) {
-        fill.color = ink; cv.drawCircle(0f, 0f, 3.7f, fill)
+        fill.color = darkC; cv.drawCircle(0f, 0f, 4.1f, fill)
         for (i in 0 until 8) {
             val a = i * Math.PI / 4
-            line(cv, x(a, 5.3), y(a, 5.3), x(a, 7.3), y(a, 7.3), 1.1f, ink)
+            line(cv, x(a, 6.0), y(a, 6.0), x(a, 8.3), y(a, 8.3), 1.1f, darkC)
         }
     }
 
-    /** .dn-moon: a disc with its lit part carved out (light theme) or drawn in (dark), as the site's moonPath. */
+    /** .dn-moon, the site's moonPath: only its lit part is drawn, light on the night half; the rest is the dark. */
     private fun moonDisc(cv: Canvas, phase: Double, r: Float) {
-        fill.color = if (dark) paper else ink
-        cv.drawCircle(0f, 0f, r, fill)
-        stroke.color = ink; stroke.strokeWidth = 1.2f; cv.drawCircle(0f, 0f, r, stroke)
         val waxing = phase < 0.5
         val k = cos(phase * 2 * Math.PI)
         val rx = (abs(k) * r).toFloat()
@@ -153,7 +155,7 @@ class DialView(c: Context) : View(c) {
             arcTo(RectF(-rx, -r, rx, r), 90f, if (waxing == (k > 0)) -180f else 180f)
             close()
         }
-        fill.color = if (dark) ink else paper
+        fill.color = light
         cv.drawPath(p, fill)
     }
 }
@@ -167,8 +169,8 @@ object Lunisolar {
     fun sun(day: Boolean, hourF: Double) = if (day) hourF / 12 * 180 else 180 + hourF / 12 * 180
     fun sun(n: Zmanim.Now) = sun(n.period.day, n.hourF)
 
-    /** The moon: a phase's turn behind the sun (with it at the molad, opposite it at the full moon). */
-    fun moon(sun: Double, phase: Double) = sun - phase * 360
+    /** The moon: on the night half, opposite the sun (up when the sun is down); its phase is drawn, not placed. */
+    fun moon(sun: Double) = sun + 180
 
     /** Whether a body at [deg] is above the horizon. */
     fun up(deg: Double) = Math.floorMod(Math.round(deg * 1000), 360_000L).let { it in 1 until 180_000 }
