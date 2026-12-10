@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var today: LinearLayout
     private lateinit var tefilot: LinearLayout
     private lateinit var details: LinearLayout
+    private lateinit var foot: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         // E-ink first: no animation. The readouts are redrawn every 20 seconds, as the site's are in e-ink.
@@ -96,10 +97,8 @@ class MainActivity : Activity() {
         col.addView(tefilot, Ui.full())
 
         // The rarely needed, quietly, at the foot.
-        val foot = Ui.row(c).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dpi(c, 22), 0, Ui.dpi(c, 4)) }
-        foot.addView(link(getString(R.string.siddur)) { open(Intent(c, SiddurActivity::class.java)) })
-        foot.addView(Ui.text(c, "   ·   ", 15f))
-        foot.addView(link(getString(R.string.settings)) { open(Intent(c, SettingsActivity::class.java)) })
+        foot = Ui.row(c).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dpi(c, 22), 0, Ui.dpi(c, 4)) }
+        renderFoot()
         col.addView(foot, Ui.full())
 
         setContentView(ScrollView(c).apply {
@@ -109,6 +108,20 @@ class MainActivity : Activity() {
         })
         Notifier.channels(c)
         Place.refresh(c) { Scheduler.replan(c); render() }
+        Updater.check(c) { renderFoot() }
+    }
+
+    /** The siddur and settings; and an update, when one waits for a tap. */
+    private fun renderFoot() {
+        val c = this
+        foot.removeAllViews()
+        foot.addView(link(getString(R.string.siddur)) { open(Intent(c, SiddurActivity::class.java)) })
+        foot.addView(Ui.text(c, "   ·   ", 15f))
+        foot.addView(link(getString(R.string.settings)) { open(Intent(c, SettingsActivity::class.java)) })
+        Updater.waiting(c)?.let { v ->
+            foot.addView(Ui.text(c, "   ·   ", 15f))
+            foot.addView(link(getString(R.string.update_fmt, v)) { Updater.install(c, byUser = true) })
+        }
     }
 
     override fun onResume() {

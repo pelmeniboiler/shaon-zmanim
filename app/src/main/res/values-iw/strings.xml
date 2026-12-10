@@ -28,6 +28,7 @@
     <string name="tomorrow">מחר</string>
     <string name="notifications_off">ההתראות כבויות.</string>
     <string name="notifications_allow">להפעיל התראות</string>
+    <string name="update_fmt">לעדכן ל־%1$s</string>
     <string name="today">היום</string>
     <string name="molad_line">מולד %1$s: %2$s %3$s (%4$d שעות %5$d חלקים מ־18:00)</string>
     <string name="next_zman">הבא: %1$s (%2$s)</string>

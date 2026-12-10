@@ -103,4 +103,11 @@ class LuachTest {
         assertEquals("on Shabbat, the mitzvot", Israeli.en("on Shabbos, the mitzvos"))
         assertEquals("this basis of His", Israeli.en("this basis of His"))
     }
+
+    @Test fun versions() {
+        assertTrue(Updater.newer("v0.2.0", "0.1.0"))
+        assertTrue(Updater.newer("1.10", "1.9.3"))
+        assertFalse(Updater.newer("v0.1.0", "0.1.0"))
+        assertFalse(Updater.newer("0.9", "1.0"))
+    }
 }

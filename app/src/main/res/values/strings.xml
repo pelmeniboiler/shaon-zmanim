@@ -28,6 +28,7 @@
     <string name="tomorrow">Tomorrow</string>
     <string name="notifications_off">Notifications are off.</string>
     <string name="notifications_allow">Turn notifications on</string>
+    <string name="update_fmt">Update to %1$s</string>
     <string name="today">Today</string>
     <string name="molad_line">Molad %1$s: %2$s %3$s (%4$d hours %5$d chalakim from 6pm)</string>
     <string name="next_zman">next: %1$s (%2$s)</string>
