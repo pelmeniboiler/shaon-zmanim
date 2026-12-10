@@ -110,6 +110,15 @@ object Ui {
         @Suppress("DEPRECATION")
         a.window.decorView.systemUiVisibility = if (night) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        // Android 15 draws every app under the status and navigation bars (and the camera's cut-out):
+        // the page keeps clear of them.
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            a.findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { v, w ->
+                val i = w.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+                w
+            }
+        }
     }
 
     fun noTransition(a: Activity) {
