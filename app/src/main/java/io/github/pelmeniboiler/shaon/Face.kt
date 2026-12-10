@@ -65,7 +65,8 @@ object Face {
             disc = 0xFFF7F5F0.toInt(), discPrint = 0xFF14161C.toInt(),
             // Heat-blued steel.
             handLit = 0xFF5A86E8.toInt(), handShade = 0xFF101C52.toInt(),
-            goldLit = 0xFFFFFFFF.toInt(), goldMid = 0xFFCDD2DA.toInt(), goldShade = 0xFF697282.toInt(), accent = 0xFF1D3F9E.toInt())
+            // Polished white gold mirrors the room: dark on a silver plate, bright at its bevels.
+            goldLit = 0xFFFFFFFF.toInt(), goldMid = 0xFF7D8696.toInt(), goldShade = 0xFF2E3542.toInt(), accent = 0xFF1D3F9E.toInt())
         else Colors(true,
             base = Ui.blend(Ui.blend(p.primaryContainer, p.primary, .25f), 0xFF000000.toInt(), .42f), metal = 0xFFC9D0DA.toInt(),
             print = 0xFFE9EDF3.toInt(), disc = 0xFF16191F.toInt(), discPrint = 0xFFE8ECF2.toInt(),
@@ -167,7 +168,7 @@ object Face {
             if (s < 0) {
                 // Beneath an opening: the plate above, toward the light, shades what is under it.
                 val toward = sdHoles(x + LX * 1.7f, y + LY * 1.7f)
-                val a = .62f * smooth(-.7f, .9f, toward) + .3f * exp(s / .9f)
+                val a = .42f * smooth(-.7f, .9f, toward) + .22f * exp(s / .7f)
                 pix[i] = ((255 * a.coerceIn(0f, .85f)).toInt() shl 24)
                 continue
             }
@@ -408,8 +409,8 @@ object Face {
         }
         tp.isFakeBoldText = false
         // The drum's curve: darker as it turns away, top and bottom.
-        tp.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(Ui.alpha(0xFF000000.toInt(), .35f), 0, 0, Ui.alpha(0xFF000000.toInt(), .3f)),
-            floatArrayOf(0f, .35f, .65f, 1f), Shader.TileMode.CLAMP)
+        tp.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(Ui.alpha(0xFF000000.toInt(), .22f), 0, 0, Ui.alpha(0xFF000000.toInt(), .16f)),
+            floatArrayOf(0f, .3f, .7f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(r, tp); tp.shader = null
         cv.restore()
     }
@@ -424,17 +425,17 @@ object Face {
         })
         tp.style = Paint.Style.STROKE; tp.strokeWidth = DAY_R1 - DAY_R0 + 2; tp.color = col.disc
         cv.drawCircle(0f, 0f, mid, tp); tp.style = Paint.Style.FILL
-        tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 7.2f; tp.color = col.discPrint; tp.isFakeBoldText = true
+        tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 8f; tp.color = col.discPrint; tp.isFakeBoldText = true
         val each = 360f / 7
         for (k in 0 until 7) {
             val deg = (k - pos) * each
             val dd = ((deg % 360) + 360) % 360
             if (min(dd, 360 - dd) > 60) continue
-            cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.5f, tp); cv.restore()
+            cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.8f, tp); cv.restore()
         }
         tp.isFakeBoldText = false
         // The ring's curve across its width.
-        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, 0, Ui.alpha(0xFF000000.toInt(), .3f)),
+        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, 0, Ui.alpha(0xFF000000.toInt(), .16f)),
             floatArrayOf(0f, (DAY_R0 - 1) / (DAY_R1 + 1), 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, DAY_R1 + 1, tp); tp.shader = null
         cv.restore()
