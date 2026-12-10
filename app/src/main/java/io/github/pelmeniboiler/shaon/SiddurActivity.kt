@@ -37,6 +37,7 @@ class SiddurActivity : Activity() {
     private val headings = mutableListOf<Int>()
     private var interlinear = true
     private var index = false
+    private var sectionsChip: TextView? = null
     private lateinit var list: ListView
     private val parts = mutableMapOf<String, JSONObject>()
 
@@ -59,22 +60,17 @@ class SiddurActivity : Activity() {
 
         val c = this
         val col = Ui.column(c)
-        val top = Ui.row(c).apply { val p = Ui.dpi(c, 12); setPadding(p, p, p, p) }
-        top.addView(Ui.button(c, "‹", 18f) { finish(); Ui.noTransition(this) })
-        top.addView(Ui.text(c, "  $title", 20f, bold = true), Ui.weight())
-        if (headings.size > 1) {
-            top.addView(Ui.button(c, getString(R.string.sections), 15f) {
-                index = !index; it.isSelected = index; adapter.notifyDataSetChanged(); list.setSelection(0)
-            })
-            top.addView(View(c), LinearLayout.LayoutParams(Ui.dpi(c, 6), 1))
-        }
-        top.addView(Ui.button(c, "EN", 15f) {
-            interlinear = !interlinear; it.isSelected = interlinear
+        val actions = mutableListOf<View>()
+        if (headings.size > 1) actions += Ui.chip(c, getString(R.string.sections), false) {
+            index = !index; Ui.chipState(it as TextView, index); adapter.notifyDataSetChanged(); list.setSelection(0)
+        }.also { sectionsChip = it }
+        actions += Ui.toggle(c, getString(R.string.english), interlinear) {
+            interlinear = it
             Prefs.of(c).edit().putBoolean("interlinear", interlinear).apply()
             adapter.notifyDataSetChanged()
-        }.apply { isSelected = interlinear })
-        col.addView(top, Ui.full())
-        col.addView(View(c).apply { setBackgroundColor(Ui.ink(c)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dpi(c, 2)))
+        }
+        col.addView(Ui.topBar(this, title, actions), Ui.full())
+        if (Ui.eink(c)) col.addView(View(c).apply { setBackgroundColor(Ui.ink(c)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dpi(c, 2)))
 
         list = ListView(c).apply {
             divider = null
@@ -84,7 +80,7 @@ class SiddurActivity : Activity() {
             adapter = this@SiddurActivity.adapter
             setOnItemClickListener { _, _, pos, _ ->
                 val a = this@SiddurActivity.adapter
-                if (index) { index = false; a.notifyDataSetChanged(); setSelection(headings[pos]); return@setOnItemClickListener }
+                if (index) { index = false; sectionsChip?.let { Ui.chipState(it, false) }; a.notifyDataSetChanged(); setSelection(headings[pos]); return@setOnItemClickListener }
                 (a.getItem(pos) as? Item.Link)?.let {
                     startActivity(Intent(c, SiddurActivity::class.java).putExtra("part", it.part).putExtra("section", it.section)
                         .putExtra("title", if (Lang.hebrew()) it.he else it.en))
@@ -226,9 +222,9 @@ class SiddurActivity : Activity() {
             return when (val it = getItem(p)) {
                 is Item.Heading -> ((convert as? LinearLayout) ?: Ui.column(c).apply {
                     setPadding(pad, Ui.dpi(c, 18), pad, Ui.dpi(c, 6))
-                    addView(Ui.text(c, "", 19f, bold = true).apply { gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL }, Ui.full())
-                    addView(Ui.text(c, "", 14f), Ui.full())
-                    addView(View(c).apply { setBackgroundColor(Ui.ink(c)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dpi(c, 1)))
+                    addView(Ui.text(c, "", 19f, bold = true, face = Ui.frank(c), color = Ui.pal(c).primary).apply { gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL }, Ui.full())
+                    addView(Ui.quiet(c, "", 14f), Ui.full())
+                    addView(Ui.divider(c).apply { (layoutParams as LinearLayout.LayoutParams).apply { marginStart = 0; marginEnd = 0; topMargin = Ui.dpi(c, 4) } })
                 }).apply {
                     (getChildAt(0) as TextView).text = it.he
                     (getChildAt(1) as TextView).text = it.en
@@ -244,7 +240,7 @@ class SiddurActivity : Activity() {
                     setPadding(pad, Ui.dpi(c, 8), pad, Ui.dpi(c, 8))
                 }).apply { show(it.pairs) } else ((convert as? LinearLayout) ?: Ui.column(c).apply {
                     setPadding(pad, Ui.dpi(c, 6), pad, Ui.dpi(c, 6))
-                    addView(Ui.text(c, "", 22f).apply {
+                    addView(Ui.text(c, "", 22f, face = Ui.frank(c)).apply {
                         gravity = Gravity.START; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.15f)
                     }, Ui.full())
                     addView(Ui.text(c, "", 16f, face = Typeface.create(Ui.frank(c), Typeface.ITALIC)).apply {

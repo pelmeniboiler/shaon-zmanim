@@ -7,7 +7,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.widget.ScrollView
+import android.view.Gravity
+import android.widget.LinearLayout
 
 /**
  * The first run, once: where the zmanim are for, and the two things the siddur needs to know; then
@@ -22,31 +23,37 @@ class SetupActivity : Activity() {
         Ui.window(this)
         val c = this
         val p = Prefs.of(c)
-        val col = Ui.column(c).apply { val pad = Ui.dpi(c, 22); setPadding(pad, pad, pad, pad) }
-        col.addView(Ui.text(c, getString(R.string.setup_title), 26f, bold = true), Ui.full())
+        val col = Ui.column(c).apply { val pad = Ui.dpi(c, 16); setPadding(pad, Ui.dpi(c, 24), pad, Ui.dpi(c, 24)) }
         // The clock itself says what the app is.
         val t = System.currentTimeMillis()
         col.addView(DialView(c).apply { this.t = t; now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon) },
-            android.widget.LinearLayout.LayoutParams(Ui.dpi(c, 220), Ui.dpi(c, 220)).apply {
-                gravity = android.view.Gravity.CENTER_HORIZONTAL; topMargin = Ui.dpi(c, 12) })
-        col.addView(Ui.rule(c))
+            LinearLayout.LayoutParams(Ui.dpi(c, 200), Ui.dpi(c, 200)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        col.addView(Ui.text(c, getString(R.string.setup_title), 28f, bold = Ui.eink(c)).apply { gravity = Gravity.CENTER },
+            Ui.full().apply { topMargin = Ui.dpi(c, 16) })
+        col.addView(Ui.quiet(c, getString(R.string.setup_lead), 16f).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.1f) },
+            Ui.full().apply { topMargin = Ui.dpi(c, 6) })
 
-        col.addView(Ui.text(c, getString(R.string.setup_place), 17f, bold = true), Ui.full())
+        fun section(title: Int, vararg rows: View) {
+            col.addView(Ui.header(c, getString(title)).apply { setPadding(Ui.dpi(c, 20), Ui.dpi(c, 24), Ui.dpi(c, 20), Ui.dpi(c, 8)) })
+            val card = Ui.card(c)
+            rows.forEachIndexed { k, v -> if (k > 0) card.addView(Ui.divider(c)); card.addView(v, Ui.full()) }
+            col.addView(card, Ui.full())
+        }
         lateinit var jer: CheckRow
         val hereRow = CheckRow(c, getString(R.string.setup_here), false) { here = it; jer.set(!it) }
         jer = CheckRow(c, getString(R.string.setup_jerusalem), true) { here = !it; hereRow.set(!it) }
-        col.addView(hereRow, Ui.full()); col.addView(jer, Ui.full())
+        section(R.string.place_settings, hereRow, jer)
 
-        col.addView(Ui.rule(c))
-        col.addView(Ui.text(c, getString(R.string.setup_siddur), 17f, bold = true), Ui.full())
         val s = Prefs.Settings(c)
-        col.addView(CheckRow(c, getString(R.string.minyan_toggle), s.minyan) { p.edit().putBoolean("minyan", it).apply() }, Ui.full())
-        col.addView(CheckRow(c, getString(R.string.woman_toggle), s.woman) { p.edit().putBoolean("woman", it).apply() }, Ui.full())
+        section(R.string.siddur_settings,
+            CheckRow(c, getString(R.string.minyan_toggle), s.minyan) { p.edit().putBoolean("minyan", it).apply() },
+            CheckRow(c, getString(R.string.woman_toggle), s.woman) { p.edit().putBoolean("woman", it).apply() })
+        col.addView(Ui.quiet(c, getString(R.string.setup_later), 14f).apply { setPadding(Ui.dpi(c, 20), Ui.dpi(c, 12), Ui.dpi(c, 20), 0) })
 
-        col.addView(Ui.button(c, getString(R.string.setup_begin), 19f) { begin() },
-            Ui.full().apply { topMargin = Ui.dpi(c, 18) })
+        col.addView(Ui.button(c, getString(R.string.setup_begin), 17f) { begin() },
+            Ui.full().apply { topMargin = Ui.dpi(c, 24) })
 
-        setContentView(ScrollView(c).apply { overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; addView(col) })
+        setContentView(Ui.scroll(c, col))
     }
 
     private fun begin() {

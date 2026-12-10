@@ -25,13 +25,21 @@ class DialView(c: Context) : View(c) {
     var now: Zmanim.Now? = null
     var t: Long = 0
 
-    private val ink = Ui.ink(c)
-    private val paper = Ui.paper(c)
-    /** Dark theme: the text colour is the brighter, so the moon's lit part is drawn in it (as the site does). */
-    private val dark = android.graphics.Color.luminance(ink) > android.graphics.Color.luminance(paper)
-    /** The theme's two colours by brightness: the day half and the moon's light; the night half and the sun. */
-    private val light = if (dark) ink else paper
-    private val darkC = if (dark) paper else ink
+    private val pal = Ui.pal(c)
+    private val eink = Ui.eink(c)
+    private val ink = pal.onSurface
+    private val paper = pal.surface
+    /** The face, its marks and letters, the zman dots and the hand: in e-ink the two colours; modern, Material's roles. */
+    private val face = if (eink) paper else pal.container
+    private val rim = if (eink) ink else pal.outlineVariant
+    private val tick = if (eink) ink else pal.onSurfaceVariant
+    private val hand = if (eink) ink else pal.primary
+    /** The subdials, inverted: a filled disc, their marks cut out of it. */
+    private val sub = if (eink) ink else pal.secondaryContainer
+    private val subMark = if (eink) paper else pal.onSecondaryContainer
+    /** The aperture's day half and the moon's light; its night half and the sun. */
+    private val light = pal.sky
+    private val darkC = pal.night
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -58,15 +66,15 @@ class DialView(c: Context) : View(c) {
         val s = width / 220f
         cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
         // The rim (.zman-rim: the background, a 2.5 stroke), the ticks (2) and the letters (15px).
-        fill.color = paper; cv.drawCircle(0f, 0f, 104f, fill)
-        stroke.strokeWidth = 2.5f; stroke.color = ink; cv.drawCircle(0f, 0f, 104f, stroke)
+        fill.color = face; cv.drawCircle(0f, 0f, 104f, fill)
+        stroke.strokeWidth = if (eink) 2.5f else 1.5f; stroke.color = rim; cv.drawCircle(0f, 0f, 104f, stroke)
         for (i in 0 until 12) {
             val a = ang(i.toDouble())
-            line(cv, x(a, 96.0), y(a, 96.0), x(a, 88.0), y(a, 88.0), 2f, ink)
+            line(cv, x(a, 96.0), y(a, 96.0), x(a, 88.0), y(a, 88.0), 2f, tick)
             cv.drawText(Zmanim.HOUR_LETTERS[i], x(a, 74.0), y(a, 74.0) + 5f, letters)
         }
         val n = now
-        fill.color = ink
+        fill.color = hand
         if (n != null && n.period.day) for (z in Zmanim.Zman.entries) {
             if (z.hours <= 0 || z.hours >= 12) continue
             val a = ang(z.hours)
@@ -78,22 +86,22 @@ class DialView(c: Context) : View(c) {
             subdial(cv, -35f) {
                 for (i in 0 until 12) {
                     val a = ang(i.toDouble()); val r2 = if (i % 6 == 0) 13.0 else 16.0
-                    line(cv, x(a, 19.0), y(a, 19.0), x(a, r2), y(a, r2), 1f, paper)
+                    line(cv, x(a, 19.0), y(a, 19.0), x(a, r2), y(a, r2), 1f, subMark)
                 }
                 val fine = ang((n.chalakim % 90) / 90 * 12)
-                line(cv, 0f, 0f, x(fine, 16.0), y(fine, 16.0), 1.2f, paper)
+                line(cv, 0f, 0f, x(fine, 16.0), y(fine, 16.0), 1.2f, subMark)
                 val coarse = ang(n.chalakim / 1080 * 12)
-                line(cv, 0f, 0f, x(coarse, 9.0), y(coarse, 9.0), 2.5f, paper)
+                line(cv, 0f, 0f, x(coarse, 9.0), y(coarse, 9.0), 2.5f, subMark)
             }
             // Regaim (right): one turn a chelek.
             subdial(cv, 35f) {
                 val a = ang(n.regaim / 76 * 12)
-                line(cv, 0f, 0f, x(a, 15.0), y(a, 15.0), 2f, paper)
+                line(cv, 0f, 0f, x(a, 15.0), y(a, 15.0), 2f, subMark)
             }
             // The hand (3, round, to 78) and the hub (4).
             val a = ang(n.hourF)
-            line(cv, 0f, 0f, x(a, 78.0), y(a, 78.0), 3f, ink)
-            fill.color = ink; cv.drawCircle(0f, 0f, 4f, fill)
+            line(cv, 0f, 0f, x(a, 78.0), y(a, 78.0), 3f, hand)
+            fill.color = hand; cv.drawCircle(0f, 0f, 4f, fill)
         }
         cv.restore()
     }
@@ -101,8 +109,8 @@ class DialView(c: Context) : View(c) {
     /** An inverted subdial at (dx, 30), r 20: a filled disc, its marks and hands cut out in the background colour. */
     private inline fun subdial(cv: Canvas, dx: Float, draw: () -> Unit) {
         cv.save(); cv.translate(dx, 30f)
-        fill.color = ink; cv.drawCircle(0f, 0f, 20f, fill)
-        stroke.strokeWidth = 1.5f; stroke.color = ink; cv.drawCircle(0f, 0f, 20f, stroke)
+        fill.color = sub; cv.drawCircle(0f, 0f, 20f, fill)
+        stroke.strokeWidth = 1.5f; stroke.color = sub; cv.drawCircle(0f, 0f, 20f, stroke)
         draw()
         cv.restore()
     }
@@ -125,7 +133,7 @@ class DialView(c: Context) : View(c) {
         body(cv, sun, track, cy) { sunDisc(cv) }
         body(cv, moon, track, cy) { moonDisc(cv, phase, 6.5f) }
         cv.restore()
-        stroke.color = ink; stroke.strokeWidth = 1.5f
+        stroke.color = if (eink) ink else pal.outline; stroke.strokeWidth = 1.5f
         cv.drawArc(dome, 180f, 180f, false, stroke)
         cv.drawLine(-r, cy, r, cy, stroke)
     }

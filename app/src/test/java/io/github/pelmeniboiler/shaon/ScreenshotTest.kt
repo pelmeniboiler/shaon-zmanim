@@ -63,6 +63,18 @@ class ScreenshotTest {
         shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-night")
     @Test @Config(qualifiers = "iw-w411dp-h1600dp-xxhdpi") fun mainHebrew() =
         shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-he")
+    private fun eink() = Prefs.of(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean("eink", true).commit()
+    @Test fun mainEink() { eink(); shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-eink") }
+    @Test fun settingsEink() { eink(); shoot(root(Robolectric.buildActivity(SettingsActivity::class.java).setup().get()), "settings-eink") }
+    @Test fun setupEink() { eink(); shoot(root(Robolectric.buildActivity(SetupActivity::class.java).setup().get()), "setup-eink") }
+    @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun mainNightEink() {
+        eink(); shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-night-eink")
+    }
+    @Test fun siddurEink() {
+        eink()
+        val i = android.content.Intent(org.robolectric.RuntimeEnvironment.getApplication(), SiddurActivity::class.java).putExtra("service", "mincha")
+        shoot(root(Robolectric.buildActivity(SiddurActivity::class.java, i).setup().get()), "siddur-eink")
+    }
     @Test fun settings() = shoot(root(Robolectric.buildActivity(SettingsActivity::class.java).setup().get()), "settings")
     @Test fun siddur() {
         val i = android.content.Intent(org.robolectric.RuntimeEnvironment.getApplication(), SiddurActivity::class.java)
@@ -83,9 +95,15 @@ class ScreenshotTest {
         else -> null
     }
 
+    private fun findTag(v: View, tag: String): View? = when {
+        v.tag == tag -> v
+        v is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findTag(v.getChildAt(it), tag) }
+        else -> null
+    }
+
     @Test fun details() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        find(root(a), "⋯")!!.performClick()
+        findTag(root(a), "details")!!.performClick()
         val v = root(a); v.measure(View.MeasureSpec.makeMeasureSpec(v.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(v.height, View.MeasureSpec.EXACTLY)); v.layout(0, 0, v.width, v.height)
         shoot(v, "main-details")
