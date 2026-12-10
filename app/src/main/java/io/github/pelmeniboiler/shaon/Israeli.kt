@@ -4,10 +4,15 @@ package io.github.pelmeniboiler.shaon
  * The Metsudah English transliterates as Ashkenazim say the words (Adonoy, Shabbos, tallis); this
  * shows them as Israelis say them (Adonai, Shabbat, tallit). Whole words only, the capital kept.
  * The text itself is left as fetched (the interlinear's alignment is keyed to it).
+ *
+ * The Name is shown as Hashem, as ArtScroll writes it. A Name in Latin letters has no sanctity to
+ * be erased (Shach YD 179:11), but whoever reads it aloud says the Name itself, and saying it in vain
+ * is forbidden (Temurah 4a; Rambam, Hilchot Shevuot 12:11). Metsudah's own Adonoy was already a
+ * changed spelling for that reason; written Adonai, it would be read as the Name.
  */
 object Israeli {
     private val WORDS = mapOf(
-        "adonoy" to "adonai", "adonay" to "adonai", "shabbos" to "shabbat", "shabbosos" to "shabbatot", "maseches" to "masechet",
+        "adonoy" to "hashem", "adonay" to "hashem", "adonai" to "hashem", "shabbos" to "shabbat", "shabbosos" to "shabbatot", "maseches" to "masechet",
         "masechcs" to "masechet", "berachos" to "berachot", "birkas" to "birkat", "birchas" to "birkat",
         "atzeres" to "atzeret", "atseres" to "atzeret", "avos" to "avot", "sukkos" to "sukkot",
         "shacharis" to "shacharit", "metsudas" to "metsudat", "shavuos" to "shavuot", "matzos" to "matzot",

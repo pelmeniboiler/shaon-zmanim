@@ -99,7 +99,8 @@ class LuachTest {
 
     /** The English in Israeli pronunciation; other words untouched. */
     @Test fun israeli() {
-        assertEquals("Blessed are You, Adonai, Adonai's tallit", Israeli.en("Blessed are You, Adonoy, Adonoy's tallis"))
+        assertEquals("Blessed are You, Hashem, Hashem's tallit", Israeli.en("Blessed are You, Adonoy, Adonoy's tallis"))
+        assertEquals("Hashem, our G-d", Israeli.en("Adonai, our G-d"))
         assertEquals("on Shabbat, the mitzvot", Israeli.en("on Shabbos, the mitzvos"))
         assertEquals("this basis of His", Israeli.en("this basis of His"))
     }

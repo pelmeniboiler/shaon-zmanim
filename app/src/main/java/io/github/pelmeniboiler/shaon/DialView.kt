@@ -157,12 +157,17 @@ class DialView(c: Context) : View(c) {
         val moon = Lunisolar.moon(sun)
         val track = 19.0
         cv.save(); cv.clipPath(window)
-        fill.color = light; cv.drawPath(window, fill)
-        // The night half: the half-turn centred on the moon (on the screen y runs down, so angles turn the other way).
-        fill.color = darkC
-        cv.drawArc(RectF(-2 * r, cy - 2 * r, 2 * r, cy + 2 * r), (-moon - 90).toFloat(), 180f, true, fill)
-        body(cv, sun, track, cy) { sunDisc(cv) }
-        body(cv, moon, track, cy) { moonDisc(cv, phase, 6.5f) }
+        if (!eink) {
+            // A sky: the modern look's (Sky), redrawn with every frame of the clock.
+            Sky.draw(cv, cy, r, sun, moon, phase, android.os.SystemClock.uptimeMillis())
+        } else {
+            fill.color = light; cv.drawPath(window, fill)
+            // The night half: the half-turn centred on the moon (on the screen y runs down, so angles turn the other way).
+            fill.color = darkC
+            cv.drawArc(RectF(-2 * r, cy - 2 * r, 2 * r, cy + 2 * r), (-moon - 90).toFloat(), 180f, true, fill)
+            body(cv, sun, track, cy) { sunDisc(cv) }
+            body(cv, moon, track, cy) { moonDisc(cv, phase, 6.5f) }
+        }
         cv.restore()
         stroke.color = if (eink) ink else pal.outline; stroke.strokeWidth = 1.5f
         cv.drawArc(dome, 180f, 180f, false, stroke)
@@ -185,17 +190,8 @@ class DialView(c: Context) : View(c) {
 
     /** .dn-moon, the site's moonPath: only its lit part is drawn, light on the night half; the rest is the dark. */
     private fun moonDisc(cv: Canvas, phase: Double, r: Float) {
-        val waxing = phase < 0.5
-        val k = cos(phase * 2 * Math.PI)
-        val rx = (abs(k) * r).toFloat()
-        val p = Path().apply {
-            moveTo(0f, -r)
-            arcTo(RectF(-r, -r, r, r), -90f, if (waxing) 180f else -180f)
-            arcTo(RectF(-rx, -r, rx, r), 90f, if (waxing == (k > 0)) -180f else 180f)
-            close()
-        }
         fill.color = light
-        cv.drawPath(p, fill)
+        cv.drawPath(Lunisolar.moonPath(phase, r), fill)
     }
 }
 
@@ -210,6 +206,19 @@ object Lunisolar {
 
     /** The moon: on the night half, opposite the sun (up when the sun is down); its phase is drawn, not placed. */
     fun moon(sun: Double) = sun + 180
+
+    /** The moon's lit part at [phase], radius [r], about (0, 0): the site's moonPath. */
+    fun moonPath(phase: Double, r: Float): Path {
+        val waxing = phase < 0.5
+        val k = cos(phase * 2 * Math.PI)
+        val rx = (abs(k) * r).toFloat()
+        return Path().apply {
+            moveTo(0f, -r)
+            arcTo(RectF(-r, -r, r, r), -90f, if (waxing) 180f else -180f)
+            arcTo(RectF(-rx, -r, rx, r), 90f, if (waxing == (k > 0)) -180f else 180f)
+            close()
+        }
+    }
 
     /** Whether a body at [deg] is above the horizon. */
     fun up(deg: Double) = Math.floorMod(Math.round(deg * 1000), 360_000L).let { it in 1 until 180_000 }
