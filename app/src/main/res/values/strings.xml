@@ -62,7 +62,7 @@
     <string name="minyan_toggle">With a minyan</string>
     <string name="woman_toggle">A woman</string>
     <string name="siddur">Siddur</string>
-    <string name="siddur_source">Siddur Sefard, from Sefaria: Metsudah, Hebrew and linear English (CC-BY); Torat Emet (CC-BY-NC).</string>
+    <string name="siddur_source">Siddur Sefard, from Sefaria: Metsudah, Hebrew and linear English (CC-BY); Torat Emet (CC-BY-NC), in English by Claude.</string>
     <string name="chalakim_label">chalakim</string>
     <string name="regaim_label">regaim</string>
 </resources>

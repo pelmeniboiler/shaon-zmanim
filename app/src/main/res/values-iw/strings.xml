@@ -62,7 +62,7 @@
     <string name="minyan_toggle">במניין</string>
     <string name="woman_toggle">אישה</string>
     <string name="siddur">סידור</string>
-    <string name="siddur_source">סידור ספרד, מספריא: מצודה, עברית ואנגלית לינארית (CC-BY); תורת אמת (CC-BY-NC).</string>
+    <string name="siddur_source">סידור ספרד, מספריא: מצודה, עברית ואנגלית לינארית (CC-BY); תורת אמת (CC-BY-NC), באנגלית מאת Claude.</string>
     <string name="chalakim_label">חלקים</string>
     <string name="regaim_label">רגעים</string>
 </resources>

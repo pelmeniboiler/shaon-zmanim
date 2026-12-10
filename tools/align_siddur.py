@@ -171,7 +171,7 @@ def pairs(he, en, chunks):
 # Words whose translation is nearly always the same: a chunk holding one should hold the other.
 POINTS = re.compile('[' + chr(0x0591) + '-' + chr(0x05C7) + ']')
 ANCHORS = [  # (Hebrew, unpointed, without prefixes; English, lowercase stem)
-    (chr(0x05D9) * 2, 'adonoy'), ('ישראל', 'israel'), ('מלך', 'king'), ('ברוך', 'bless'), ('אבינו', 'father'),
+    (chr(0x05D9) * 2, ('adonoy', 'master')), ('ישראל', 'israel'), ('מלך', 'king'), ('ברוך', 'bless'), ('אבינו', 'father'),
     ('ירושלים', 'jerusalem'), ('שמים', 'heaven'), ('ארץ', 'earth'), ('עולם', 'ever'), ('שלום', 'peace'),
     ('רחמים', 'merc'), ('תורה', 'torah'), ('לב', 'heart'), ('קדוש', 'holy'), ('אמן', 'amen'), ('יום', 'day'),
 ]
@@ -187,9 +187,11 @@ def anchor_ok(he, en, hr, er):
             word = POINTS.sub('', plain(w)).strip(':,.;־')
             for heb, eng_stem in ANCHORS:
                 if word == heb or PREFIX.sub('', word) == heb or (heb == ANCHORS[0][0] and word.endswith(heb)):
-                    if not any(eng_stem in e for e in eng): continue  # the translation chose another word
+                    stems = eng_stem if isinstance(eng_stem, tuple) else (eng_stem,)
+                    has = lambda e: any(x in e for x in stems)
+                    if not any(has(e) for e in eng): continue  # the translation chose another word
                     tot += 1
-                    if any(eng_stem in eng[j] for j in (k - 1, k, k + 1) if 0 <= j < len(eng)): hit += 1
+                    if any(has(eng[j]) for j in (k - 1, k, k + 1) if 0 <= j < len(eng)): hit += 1
     return hit, tot
 
 
@@ -209,7 +211,57 @@ def plausible(he, en, chunks):
     if best >= 4 and ratio > 1.3: return False
     if hr[-1][1] - hr[-1][0] <= 1 and er[-1][1] - er[-1][0] > 6 * max(1, ratio): return False  # all left to the end
     hit, tot = anchor_ok(he, en, hr, er)
-    return tot < 3 or hit / tot >= 0.8
+    return tot < 4 or hit / tot >= 0.5  # a translation that words it otherwise ("Yom Kippur", not "day") is no miss
+
+
+# --- Translation, where Metsudah has no English (the parts from Torat Emet) ---------------------
+# Claude translates them phrase by phrase: for each chunk, where it starts in the Hebrew (a number) and its
+# English. The Hebrew is cut from the segment's own words, as above; the English is Claude's.
+TR = 'claude'
+NAME_RX = re.compile('\\b' + 'G' + 'od\\b|\\bElo' + 'h(im|eynu|einu)\\b', re.I)
+
+
+def wanted_tr(h, e):
+    """A prayer or reading with no English at all (a rubric alone, or one word, stays as it is)."""
+    if e and e.strip(): return False
+    hw = words(h)
+    return len(hw) > 1 and not all('small' in st for w in hw for _, st in w)
+
+
+def tr_fix(he, chunks):
+    """Starts in range, strictly increasing, never inside ( ) or [ ]: a dropped start's English joins the chunk before."""
+    if not isinstance(chunks, list) or not chunks: return None
+    ho = depth_after(he)
+    out = []
+    for c in chunks:
+        try: h, e = int(c[0]), str(c[1]).strip()
+        except (TypeError, ValueError, IndexError, KeyError): return None
+        if not e: return None
+        if not out:
+            if h != 0: return None
+            out.append([0, e]); continue
+        if not (out[-1][0] < h < len(he)) or ho[h - 1]: out[-1][1] += ' ' + e; continue
+        out.append([h, e])
+    return out
+
+
+def tr_ok(he, chunks):
+    """Whether a translation is worth keeping: whole, in English, the Name written as the siddur writes it."""
+    c = tr_fix(he, chunks)
+    if c is None: return False
+    if len(he) > 3 and len(c) < 2: return False
+    en = ' '.join(e for _, e in c)
+    if NAME_RX.search(en) or re.search('[' + chr(0x0590) + '-' + chr(0x05FF) + ']', en): return False
+    n = len(en.split())
+    return 0.5 * len(he) <= n <= 4 * len(he) + 4
+
+
+def tr_pairs(he, chunks):
+    c = tr_fix(he, chunks)
+    starts = [h for h, _ in c] + [len(he)]
+    out = [[render(he[a:b]), html.escape(e, quote=False)] for (a, b), (_, e) in zip(zip(starts, starts[1:]), c)]
+    assert [plain(w) for w in he] == [plain(w) for a, b in zip(starts, starts[1:]) for w in he[a:b]]
+    return out
 
 
 def wanted(h, e):
@@ -226,6 +278,8 @@ def main():
     ap.add_argument('--no-ask', action='store_true', help='write the assets from the cache, asking no one')
     ap.add_argument('--take', nargs=3, metavar=('SOURCE', 'INDEX', 'DIR'),
                     help='take answers made elsewhere: INDEX maps ids to segments, DIR holds {"segments": [...]} files')
+    ap.add_argument('--export', metavar='DIR', help='write what is left, in batches, for Claude: DIR/index.json, DIR/in/*.json')
+    ap.add_argument('--take-tr', nargs=2, metavar=('INDEX', 'DIR'), help="take Claude's translations: DIR holds {\"segments\": [...]}")
     ap.add_argument('--only')
     ap.add_argument('--redo', action='store_true')
     ap.add_argument('--limit', type=int)
@@ -233,7 +287,7 @@ def main():
     cache = {} if a.redo or not os.path.exists(CACHE) else json.load(open(CACHE))
     files = sorted(f for f in glob.glob(os.path.join(ASSETS, '*.json')) if not f.endswith('index.json'))
     if a.only: files = [f for f in files if os.path.basename(f) == a.only + '.json']
-    jobs = []
+    jobs, tjobs = [], []
     data = {}
     for f in files:
         d = data[f] = json.load(open(f))
@@ -243,11 +297,14 @@ def main():
                 e = tr[i] if i < len(tr) else ''
                 if wanted(h, e):
                     jobs.append((f, s, i, h, strip_footnotes(e)))
+                elif wanted_tr(h, e):
+                    tjobs.append((f, s, i, h))
     if a.limit: jobs = jobs[:a.limit]
     key = lambda j: f'{j[3]}\x00{j[4]}'
     # Kept: answers from the full models (a list alone is from before the model was recorded), that pass the check.
     bad = [key(j) for j in jobs if key(j) in cache and (not isinstance(cache[key(j)], dict) or
-           cache[key(j)]['m'] not in KEPT or not plausible(words(j[3]), words(j[4]), cache[key(j)]['c']))]
+           cache[key(j)]['m'] not in KEPT or not plausible(words(j[3]), words(j[4]), cache[key(j)]['c']) or
+           (len(words(j[3])) > 3 and len(fix(cache[key(j)]['c'], words(j[3]), words(j[4]))[0]) < 2))]  # one pair: not interlinear
     bad = set(bad)
     for k in bad: del cache[k]
     if bad: print(f'{len(bad)} cached answers failed the check: asked again', file=sys.stderr)
@@ -259,6 +316,45 @@ def main():
         if cur and size + n > a.words: batches.append(cur); cur, size = [], 0
         cur.append(j); size += n
     if cur: batches.append(cur)
+    tkey = lambda j: f'{j[3]}\x00'
+    for j in tjobs:
+        k = tkey(j)
+        if k in cache and not (isinstance(cache[k], dict) and cache[k]['m'] == TR and tr_ok(words(j[3]), cache[k]['c'])):
+            del cache[k]
+    if a.take_tr:
+        idx, d = a.take_tr
+        index = json.load(open(idx)); n = rej = 0
+        known = {tkey(j) for j in tjobs}
+        for f in sorted(glob.glob(os.path.join(d, '*.json'))):
+            try: segs = json.load(open(f))['segments']
+            except Exception as e: print(f'  {f}: {e}', file=sys.stderr); continue
+            for x in segs:
+                k = index.get(str(x.get('id')))
+                if k is None or k not in known: continue
+                if tr_ok(words(k.split('\x00')[0]), x.get('chunks')): cache[k] = {'m': TR, 'c': x['chunks']}; n += 1
+                else: rej += 1
+        json.dump(cache, open(CACHE, 'w'), ensure_ascii=False)
+        print(f'took {n} translations; {rej} failed the check', file=sys.stderr)
+    if a.export:
+        os.makedirs(os.path.join(a.export, 'in'), exist_ok=True)
+        index, batches_out, cur, size = {}, [], [], 0
+        def flush():
+            nonlocal cur, size
+            if cur: batches_out.append(cur); cur, size = [], 0
+        for kind, js in (('align', todo), ('translate', [j for j in {tkey(j): j for j in tjobs}.values() if tkey(j) not in cache])):
+            for j in js:
+                sid = str(len(index)); index[sid] = key(j) if kind == 'align' else tkey(j)
+                he = words(j[3]); seg = {'id': sid, 'kind': kind, 'hebrew': ' '.join(f'{i}:{plain(w)}' for i, w in enumerate(he))}
+                if kind == 'align': seg['english'] = ' '.join(f'{i}:{plain(w)}' for i, w in enumerate(words(j[4])))
+                n = len(he)
+                if cur and (size + n > a.words or cur[-1]['kind'] != kind): flush()
+                cur.append(seg); size += n
+            flush()
+        for k, b in enumerate(batches_out):
+            json.dump({'segments': b}, open(os.path.join(a.export, 'in', f'{k:03d}.json'), 'w'), ensure_ascii=False, indent=0)
+        json.dump(index, open(os.path.join(a.export, 'index.json'), 'w'), ensure_ascii=False)
+        print(f'exported {len(index)} segments in {len(batches_out)} batches', file=sys.stderr)
+        return
     if a.take:
         src, idx, d = a.take
         index = json.load(open(idx)); n = rej = 0
@@ -274,7 +370,7 @@ def main():
         json.dump(cache, open(CACHE, 'w'), ensure_ascii=False)
         print(f'took {n} answers from {src}; {rej} failed the check', file=sys.stderr)
         todo = [j for j in todo if key(j) not in cache]
-    if a.no_ask or a.take: batches = []
+    if a.no_ask or a.take or a.take_tr: batches = []
     print(f'{len(jobs)} segments, {len(todo)} to ask, in {len(batches)} requests', file=sys.stderr)
     queue = list(batches)
     retry = {}
@@ -321,6 +417,11 @@ def main():
             ch = ch['c']
             p = pairs(words(h), words(e), ch)
             if len(p) > 1: s['il'][i] = p; n += 1
+        for (ff, s, i, h) in tjobs:
+            if ff != f: continue
+            ch = cache.get(f'{h}\x00')
+            if not isinstance(ch, dict): continue
+            s['il'][i] = tr_pairs(words(h), ch['c']); n += 1
         for s in d['sections']:
             if not any(s['il']): del s['il']
         with open(f, 'w') as fh:

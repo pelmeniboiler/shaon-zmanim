@@ -7,7 +7,8 @@ B = '(?<![' + chr(0x05D0) + '-' + chr(0x05EA) + '])'
 PATTERNS = {
     'tetragrammaton': re.compile(J(chr(0x05D9) + chr(0x05D4) + chr(0x05D5) + chr(0x05D4))),
     'elo-him': re.compile(B + '[' + chr(0x05D5) + chr(0x05D4) + chr(0x05DC) + chr(0x05D1) + chr(0x05DE) + chr(0x05DB) + chr(0x05E9) + ']?' + N + J(chr(0x05D0) + chr(0x05DC) + chr(0x05D4)) + '[' + chr(0x05D9) + chr(0x05D5) + ']'),
-    'ad-nai': re.compile(B + J(chr(0x05D0) + chr(0x05D3) + chr(0x05E0) + chr(0x05D9)) + '(?![' + chr(0x05D0) + '-' + chr(0x05EA) + '])'),
+    # With a qamats under the nun, or unpointed: אַדְנֵי (sockets) and אֲדֹנִי (my lord) are other words.
+    'ad-nai': re.compile(B + N.join([chr(0x05D0), chr(0x05D3), chr(0x05E0)]) + '(?:' + N + chr(0x05B8) + N + ')?' + chr(0x05D9) + N + '(?![' + chr(0x05D0) + '-' + chr(0x05EA) + '])'),
     'English': re.compile('\\b' + 'G' + 'od\\b'),
     'Elo-him': re.compile('\\bElo' + 'h(im|eynu|einu)\\b', re.I),
 }

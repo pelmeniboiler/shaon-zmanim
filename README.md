@@ -27,7 +27,8 @@ A `v*` release gets two signed APKs: `shaon-zmanim.apk`, which updates itself fr
 - The parsha: Irv Bromberg's rules, ported from [pyluach](https://github.com/simlist/pyluach) by MS List (MIT,
   licenses/pyluach-MIT.txt), which the tests check it against.
 - The siddur: Siddur Sefard from [Sefaria](https://www.sefaria.org): the Metsudah siddur with its linear English,
-  by Avrohom Davis (CC-BY), and Torat Emet (CC-BY-NC). Its English cut into phrases under the Hebrew by Gemini and Claude.
+  by Avrohom Davis (CC-BY), and Torat Emet (CC-BY-NC), which has no English: Claude translated it. The
+  Metsudah English cut into phrases under the Hebrew by Gemini and Claude.
 - Fonts: Frank Ruhl Libre (OFL), Symbola (free).
 
 Code: LICENSE.

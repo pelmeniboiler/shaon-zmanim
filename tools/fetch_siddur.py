@@ -53,7 +53,9 @@ TSERE = chr(0x05B5)
 PREFIX = '((?:[' + VAV + HE + LAMED + chr(0x05D1) + MEM + chr(0x05DB) + SHIN + ']' + NIKUD + '){0,3})'
 # The four letters (any pointing) and Ad-nai written out: as the siddurim print them, יי.
 TETRA = re.compile(letters(YUD + HE + VAV + HE))
-ADNAI = re.compile(START + PREFIX + NIKUD.join([ALEF, DALET, NUN]) + NIKUD + YUD + END)
+# Only with a qamats under the nun (or unpointed): אַדְנֵי (sockets) and אֲדֹנִי (my lord) are other words.
+QAMATS = chr(0x05B8)
+ADNAI = re.compile(START + PREFIX + NIKUD.join([ALEF, DALET, NUN]) + '(?:' + MARKS + '*' + QAMATS + MARKS + '*)?' + YUD + END)
 # Elo-him and every suffix: the he becomes a qof, its points kept.
 ELOH = re.compile(START + PREFIX + '(' + ALEF + NIKUD + LAMED + NIKUD + ')' + HE + '(?=' + NIKUD + '[' + YUD + VAV + '])')
 # Kel with a tsere (the preposition is segol), a whole word, after at most a prefix.
