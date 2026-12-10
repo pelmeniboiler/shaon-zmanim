@@ -45,8 +45,8 @@ object Notifier {
         channels(c)
         when (e) {
             is Event.Zman -> {
-                val text = if (e.lead == 0) c.getString(R.string.zman_now, e.zman.display)
-                else c.getString(R.string.zman_in, e.lead, e.zman.display)
+                val text = if (e.lead == 0) c.getString(R.string.zman_now, e.zman.isolated)
+                else c.getString(R.string.zman_in, e.lead, e.zman.isolated)
                 nm(c).notify(100 + e.zman.ordinal, base(c, CH_ZMANIM)
                     .setContentTitle(zmanName(e.zman)).setContentText(text)
                     .setWhen(e.zmanAt).setShowWhen(true).build())
@@ -82,7 +82,7 @@ object Notifier {
             Zmanim.Zman.entries.firstOrNull { it.at(sun) > now }
         }
         val text = HebrewDate(place).format(now) +
-            (next?.let { " · " + c.getString(R.string.next_zman, zmanName(it), it.display) } ?: "")
+            (next?.let { " · " + c.getString(R.string.next_zman, zmanName(it), it.isolated) } ?: "")
         nm(c).notify(ID_CLOCK, base(c, CH_CLOCK).setContentTitle(title).setContentText(text)
             .setOngoing(true).setAutoCancel(false).setShowWhen(false).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS).build())

@@ -15,7 +15,7 @@
     <string name="mincha">מנחה</string>
     <string name="maariv">ערבית</string>
     <string name="shacharit_window">מהנץ עד סוף שעה ד׳ (בדיעבד עד חצות, ו׳)</string>
-    <string name="mincha_window">ממנחה גדולה, ו׳½, עד השקיעה, י״ב</string>
+    <string name="mincha_window">ממנחה גדולה, ⁦ו׳½⁩, עד השקיעה, י״ב</string>
     <string name="maariv_window">בלילה, מהשקיעה; לכתחילה עד חצות הלילה</string>
     <string name="allow_notifications">לאפשר התראות</string>
     <string name="molad_line">מולד %1$s: %2$s %3$s (%4$d שעות %5$d חלקים מ־18:00)</string>

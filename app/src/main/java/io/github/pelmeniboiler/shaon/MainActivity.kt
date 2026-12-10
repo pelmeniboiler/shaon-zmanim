@@ -135,7 +135,7 @@ class MainActivity : Activity() {
         val today = Zmanim.sunTimes(t, place.lat, place.lon)
         if (today != null) {
             val next = Zmanim.Zman.entries.firstOrNull { it.at(today) > t }
-            for (z in Zmanim.Zman.entries) zmanim.addView(line(Notifier.zmanName(z), z.display, z == next), Ui.full())
+            for (z in Zmanim.Zman.entries) zmanim.addView(line(Notifier.zmanName(z), z.isolated, z == next), Ui.full())
         }
         val m = Zmanim.nextMolad(t)
         molad.text = Notifier.moladLine(this, m, cal.monthName(cal.torahDay(m.at).plusDays(3)))

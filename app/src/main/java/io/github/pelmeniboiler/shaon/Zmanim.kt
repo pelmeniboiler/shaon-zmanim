@@ -86,6 +86,9 @@ object Zmanim {
         PLAG(10.75, "10¾", "פלג המנחה", "Plag HaMincha"),
         SHKIA(12.0, "12", "שקיעה", "Shkia");
 
+        /** The number kept left to right inside Hebrew text, so 6½ doesn't read ½6. */
+        val isolated get() = "\u2066$display\u2069"
+
         fun at(sun: Sun) = sun.sunrise + ((sun.sunset - sun.sunrise) / 12.0 * hours).roundToLong()
     }
 

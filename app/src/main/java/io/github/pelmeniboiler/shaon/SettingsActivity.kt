@@ -44,7 +44,7 @@ class SettingsActivity : Activity() {
 
         col.addView(Ui.rule(c))
         col.addView(Ui.text(c, getString(R.string.named_zmanim), 15f, bold = true))
-        for (z in Zmanim.Zman.entries) col.addView(CheckRow(c, Notifier.zmanName(z) + "  (" + z.display + ")", s.zman(z)) {
+        for (z in Zmanim.Zman.entries) col.addView(CheckRow(c, Notifier.zmanName(z) + "  (" + z.isolated + ")", s.zman(z)) {
             p.edit().putBoolean("z_${z.name}", it).apply(); Scheduler.replan(c)
         }, Ui.full())
         col.addView(cycle("lead", R.string.lead_fmt, Prefs.LEADS, s.lead), Ui.full())
