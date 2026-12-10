@@ -1,0 +1,3 @@
+app/src/main/res/font/symbola.ttf is a subset (📍 🌅 🌇 🕰 ⋯ ‣ ✓) of Symbola, by George Douros, as
+pelmeniboiler.github.io serves it (styles/fonts/Symbola-ModifiedNoRI.ttf). Its licence, from the font:
+"Fonts in this site are free for any use." (http://users.teilar.gr/~g1951d/)

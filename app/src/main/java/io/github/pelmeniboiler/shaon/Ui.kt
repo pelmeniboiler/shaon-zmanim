@@ -16,8 +16,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The theme: two colours, the site's fonts (EB Garamond, Frank Ruhl Libre), no ripples, no
- * fades, no transitions. A pressed control inverts at once, as on the site.
+ * The site's theme without its windows: two colours, its body font (Frank Ruhl Libre, for Latin
+ * too), its symbols in monochrome Symbola (never the system's colour emoji), its 2px buttons that
+ * invert, its square checkboxes; no ripples, no fades, no transitions. Sizes are the site's, in
+ * dp, times [K]: the site's window is 340px wide, a phone's screen about 1.2 times that.
  */
 object Ui {
     fun ink(c: Context) = c.getColor(R.color.ink)
@@ -25,14 +27,32 @@ object Ui {
     fun dp(c: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics)
     fun dpi(c: Context, v: Int) = dp(c, v.toFloat()).toInt()
 
-    fun garamond(c: Context): Typeface = c.resources.getFont(R.font.eb_garamond)
+    const val K = 1.2f
     fun frank(c: Context): Typeface = c.resources.getFont(R.font.frank_ruhl)
-    /** Hebrew in Frank Ruhl, everything else in Garamond. */
-    fun face(c: Context) = if (Lang.hebrew()) frank(c) else garamond(c)
+    fun symbola(c: Context): Typeface = c.resources.getFont(R.font.symbola)
+    /** --font-body: Frank Ruhl, in every language. */
+    fun face(c: Context) = frank(c)
+
+    /** The site's symbols (📍 🌅 🌇 🕰 ⋯ ‣) in Symbola, as its --font-emoji draws them: monochrome. */
+    private val SYMBOLS = setOf(0x1F4CD, 0x1F305, 0x1F307, 0x1F570, 0x22EF, 0x2023, 0x2713)
+    fun sym(c: Context, s: CharSequence): CharSequence {
+        val out = android.text.SpannableString(s)
+        val tf = symbola(c)
+        var i = 0
+        while (i < s.length) {
+            val cp = Character.codePointAt(s, i); val n = Character.charCount(cp)
+            if (cp in SYMBOLS) out.setSpan(object : android.text.style.MetricAffectingSpan() {
+                override fun updateMeasureState(p: android.text.TextPaint) { p.typeface = tf }
+                override fun updateDrawState(p: android.text.TextPaint) { p.typeface = tf }
+            }, i, i + n, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            i += n
+        }
+        return out
+    }
 
     fun text(c: Context, s: CharSequence, size: Float = 17f, bold: Boolean = false, face: Typeface? = null) =
         TextView(c).apply {
-            text = s
+            text = sym(c, s)
             setTextColor(ink(c))
             textSize = size
             typeface = Typeface.create(face ?: face(c), if (bold) Typeface.BOLD else Typeface.NORMAL)
@@ -44,15 +64,15 @@ object Ui {
         setColor(fill); setStroke(strokePx, ink(c))
     }
 
-    /** A bordered control that inverts while pressed or [selected]. */
+    /** .normal-btn: a 2px border, 6px by 12px, inverted while pressed or [selected]. */
     fun button(c: Context, s: CharSequence, size: Float = 17f, onClick: (View) -> Unit) = text(c, s, size).apply {
-        val pad = dpi(c, 10)
-        setPadding(pad, dpi(c, 6), pad, dpi(c, 6))
+        setPadding(dpi(c, 12), dpi(c, 6), dpi(c, 12), dpi(c, 6))
         gravity = Gravity.CENTER
+        val b = dpi(c, 2)
         background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), box(c, ink(c)))
-            addState(intArrayOf(android.R.attr.state_selected), box(c, ink(c)))
-            addState(intArrayOf(), box(c, paper(c)))
+            addState(intArrayOf(android.R.attr.state_pressed), box(c, ink(c), b))
+            addState(intArrayOf(android.R.attr.state_selected), box(c, ink(c), b))
+            addState(intArrayOf(), box(c, paper(c), b))
         }
         val colors = android.content.res.ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf(android.R.attr.state_selected), intArrayOf()),
@@ -97,18 +117,20 @@ object Ui {
     }
 }
 
-/** A setting that is on or off: its words, and the site's square box, ticked in the text colour. */
+/** A setting that is on or off: the site's checkbox (a 2px square, filled with a cut-out tick when on), then its words. */
 class CheckRow(c: Context, label: CharSequence, var checked: Boolean, private val onChange: (Boolean) -> Unit) :
     LinearLayout(c) {
     private val boxView = object : View(c) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.ink(c); strokeWidth = Ui.dp(c, 2f) }
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = Ui.dp(c, 2f); strokeCap = Paint.Cap.SQUARE }
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val i = Ui.dp(c, 1f)
-            p.style = Paint.Style.STROKE
+            p.color = Ui.ink(c)
+            p.style = if (checked) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
             cv.drawRect(i, i, w - i, w - i, p)
             if (checked) {
-                cv.drawLine(w * .22f, w * .52f, w * .42f, w * .72f, p)
-                cv.drawLine(w * .42f, w * .72f, w * .8f, w * .28f, p)
+                p.color = Ui.paper(c); p.style = Paint.Style.STROKE
+                cv.drawLine(w * .27f, w * .52f, w * .44f, w * .69f, p)
+                cv.drawLine(w * .44f, w * .69f, w * .75f, w * .3f, p)
             }
         }
     }
@@ -116,8 +138,9 @@ class CheckRow(c: Context, label: CharSequence, var checked: Boolean, private va
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(0, Ui.dpi(c, 8), 0, Ui.dpi(c, 8))
+        val size = Ui.dpi(c, 19)
+        addView(boxView, LayoutParams(size, size).apply { marginEnd = Ui.dpi(c, 8) })
         addView(Ui.text(c, label), Ui.weight())
-        addView(boxView, LayoutParams(Ui.dpi(c, 24), Ui.dpi(c, 24)))
         isClickable = true
         background = null
         setOnClickListener { checked = !checked; boxView.invalidate(); onChange(checked) }

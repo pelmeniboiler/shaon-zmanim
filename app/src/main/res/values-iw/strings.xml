@@ -43,7 +43,7 @@
     <string name="havdalah_fmt">שקט עד %1$d דקות אחרי השקיעה</string>
     <string name="exact_off">ההתראות המדויקות כבויות, ולכן התראות עלולות לאחר בכמה דקות.</string>
     <string name="exact_allow">לאפשר התראות מדויקות</string>
-    <string name="about">השעון של pelmeniboiler.github.io: היום והלילה מחולקים כל אחד ל־12 שעות זמניות (הגר״א), 1080 חלקים לשעה. התפילות: סידור ספרד מספריא, סידור מצודה (1981) עם התרגום האנגלי הלינארי מאת אברהם דייוויס (CC-BY), ותורת אמת למה שחסר בו (CC-BY-NC); השמות מקופים. גופנים: EB Garamond ו־Frank Ruhl Libre‏ (SIL OFL).</string>
+    <string name="about">השעון של pelmeniboiler.github.io: היום והלילה מחולקים כל אחד ל־12 שעות זמניות (הגר״א), 1080 חלקים לשעה. התפילות: סידור ספרד מספריא, סידור מצודה (1981) עם התרגום האנגלי הלינארי מאת אברהם דייוויס (CC-BY), ותורת אמת למה שחסר בו (CC-BY-NC); השמות מקופים. גופנים: Frank Ruhl Libre‏ (SIL OFL) ו־Symbola מאת ג׳ורג׳ דורוס (חופשי לכל שימוש).</string>
     <string name="ch_luach">תעניות וימים</string>
     <string name="announce_toggle">הודעות על תעניות, ספירת העומר, חנוכה, ראש חודש ועונות השנה</string>
     <string name="siddur_settings">סידור</string>
@@ -52,4 +52,6 @@
     <string name="quiet_note">בשבת וביום טוב, מהדלקת הנרות עד אחרי ההבדלה, היישום אינו שולח דבר.</string>
     <string name="siddur">סידור</string>
     <string name="siddur_source">סידור ספרד, מספריא: סידור מצודה (1981) עם התרגום הלינארי של אברהם דייוויס (CC-BY); מה שחסר בו, מתורת אמת (CC-BY-NC). השמות מקופים.</string>
+    <string name="chalakim_label">חלקים</string>
+    <string name="regaim_label">רגעים</string>
 </resources>

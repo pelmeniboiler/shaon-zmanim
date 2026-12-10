@@ -92,7 +92,6 @@ object Rules {
         "weekday-mincha/tachanun" to listOf(r(0, 16) { it.tachanun }, r(32, 34) { it.day.leDavid }, r(35, 36) { false }),
         "weekday-maariv/the-shema" to listOf(r(8, 9) { !it.minyan }),
         "weekday-maariv/amidah" to AMIDAH_MAARIV,
-        "weekday-maariv/sefirat-haomer" to listOf(r(4, 52) { false }),
         "rosh-chodesh/hallel" to listOf(r(5) { false }, r(8) { false },
             r(6) { it.day.hallel == Day.Hallel.FULL }, r(9) { it.day.hallel == Day.Hallel.FULL },
             r(25, 27) { it.day.roshChodesh }, r(31, 34) { it.day.chanukah == 0 }),

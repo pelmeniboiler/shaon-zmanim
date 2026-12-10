@@ -11,96 +11,145 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The site's dial: counterclockwise, Hebrew letters, א at the top (Hebrew reads right to left,
- * and so does this clock, after Chaykin's Decalogue). Dots at the day's zmanim, the sun or the
- * moon at its phase, and a chalakim register. Drawn in the text colour; redrawn, never animated.
+ * The site's dial (#zman-dial, viewBox -110 -110 220 220): counterclockwise, Hebrew letters, א at
+ * the top; dots at the day's zmanim; two inverted subdials, the chalakim (a coarse hand over 12
+ * marks of 90, a fine hand within them) and the regaim; the hand and the hub. Where the site draws
+ * the sun or the moon, an aperture: a lunisolar wheel. A 24-hour wheel turns behind a dome with
+ * the sun on it, rising at the right of the horizon at netz and setting at the left at shkia, each
+ * half of the turn twelve sha'ot zmaniyot (a watch's wheel would turn evenly: this one can follow
+ * the day); on it a lunar wheel holds the moon, drawn at its phase, a phase's turn behind the sun,
+ * so it rises with the sun at the molad and opposite it at the full moon. Redrawn, never animated.
  */
 class DialView(c: Context) : View(c) {
     var now: Zmanim.Now? = null
     var t: Long = 0
 
     private val ink = Ui.ink(c)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; style = Paint.Style.STROKE }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; style = Paint.Style.FILL }
+    private val paper = Ui.paper(c)
+    /** Dark theme: the text colour is the brighter, so the moon's lit part is drawn in it (as the site does). */
+    private val dark = android.graphics.Color.luminance(ink) > android.graphics.Color.luminance(paper)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink; typeface = Ui.frank(c); textAlign = Paint.Align.CENTER
+        color = ink; typeface = Ui.frank(c); textAlign = Paint.Align.CENTER; textSize = 15f
     }
 
     override fun onMeasure(w: Int, h: Int) {
-        val size = MeasureSpec.getSize(w).coerceAtMost(Ui.dpi(context, 380))
+        val size = Ui.dpi(context, (170 * Ui.K).toInt()).coerceAtMost(MeasureSpec.getSize(w))
         setMeasuredDimension(size, size)
     }
 
+    /** Hour h (counterclockwise from the top), as an angle on the screen. */
     private fun ang(h: Double) = Math.toRadians(-h * 30 - 90)
+    private fun x(a: Double, r: Double) = (cos(a) * r).toFloat()
+    private fun y(a: Double, r: Double) = (sin(a) * r).toFloat()
+
+    private fun line(cv: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, w: Float, color: Int) {
+        stroke.strokeWidth = w; stroke.color = color; cv.drawLine(x1, y1, x2, y2, stroke)
+    }
 
     override fun onDraw(cv: Canvas) {
         val s = width / 220f
         cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
-        stroke.strokeWidth = 1.6f
-        cv.drawCircle(0f, 0f, 104f, stroke)
-        letters.textSize = 15f
+        // The rim (.zman-rim: the background, a 2.5 stroke), the ticks (2) and the letters (15px).
+        fill.color = paper; cv.drawCircle(0f, 0f, 104f, fill)
+        stroke.strokeWidth = 2.5f; stroke.color = ink; cv.drawCircle(0f, 0f, 104f, stroke)
         for (i in 0 until 12) {
             val a = ang(i.toDouble())
-            stroke.strokeWidth = 1.6f
-            cv.drawLine((cos(a) * 96).toFloat(), (sin(a) * 96).toFloat(), (cos(a) * 88).toFloat(), (sin(a) * 88).toFloat(), stroke)
-            cv.drawText(Zmanim.HOUR_LETTERS[i], (cos(a) * 74).toFloat(), (sin(a) * 74 + 5).toFloat(), letters)
+            line(cv, x(a, 96.0), y(a, 96.0), x(a, 88.0), y(a, 88.0), 2f, ink)
+            cv.drawText(Zmanim.HOUR_LETTERS[i], x(a, 74.0), y(a, 74.0) + 5f, letters)
         }
         val n = now
+        fill.color = ink
         if (n != null && n.period.day) for (z in Zmanim.Zman.entries) {
             if (z.hours <= 0 || z.hours >= 12) continue
             val a = ang(z.hours)
-            cv.drawCircle((cos(a) * 83).toFloat(), (sin(a) * 83).toFloat(), if (z == Zmanim.Zman.CHATZOT) 3f else 2.1f, fill)
+            cv.drawCircle(x(a, 83.0), y(a, 83.0), if (z == Zmanim.Zman.CHATZOT) 3f else 2.1f, fill)
         }
         if (n != null) {
-            // The sun, or the moon at its phase, above the centre.
-            cv.save(); cv.translate(0f, -36f)
-            if (n.period.day) {
-                cv.drawCircle(0f, 0f, 5.5f, fill)
-                stroke.strokeWidth = 1.4f
-                for (i in 0 until 8) {
-                    val a = i * Math.PI / 4
-                    cv.drawLine((cos(a) * 8).toFloat(), (sin(a) * 8).toFloat(), (cos(a) * 11).toFloat(), (sin(a) * 11).toFloat(), stroke)
+            aperture(cv, n)
+            // Chalakim (left): coarse hand by the hour's 1080, fine hand by the 90 within.
+            subdial(cv, -35f) {
+                for (i in 0 until 12) {
+                    val a = ang(i.toDouble()); val r2 = if (i % 6 == 0) 13.0 else 16.0
+                    line(cv, x(a, 19.0), y(a, 19.0), x(a, r2), y(a, r2), 1f, paper)
                 }
-            } else moon(cv, Zmanim.moonPhase(t), 8f)
-            cv.restore()
-            // The chalakim register below: one turn an hour, 12 marks of 90 chalakim.
-            cv.save(); cv.translate(0f, 40f)
-            stroke.strokeWidth = 1f
-            cv.drawCircle(0f, 0f, 19f, stroke)
-            for (i in 0 until 12) {
-                val a = ang(i.toDouble()); val r2 = if (i % 6 == 0) 13f else 16f
-                cv.drawLine((cos(a) * 19).toFloat(), (sin(a) * 19).toFloat(), (cos(a) * r2).toFloat(), (sin(a) * r2).toFloat(), stroke)
+                val fine = ang((n.chalakim % 90) / 90 * 12)
+                line(cv, 0f, 0f, x(fine, 16.0), y(fine, 16.0), 1.2f, paper)
+                val coarse = ang(n.chalakim / 1080 * 12)
+                line(cv, 0f, 0f, x(coarse, 9.0), y(coarse, 9.0), 2.5f, paper)
             }
-            val ca = ang(n.chalakim / 90.0)
-            stroke.strokeWidth = 1.6f
-            cv.drawLine(0f, 0f, (cos(ca) * 14).toFloat(), (sin(ca) * 14).toFloat(), stroke)
-            cv.restore()
-            // The hour hand.
+            // Regaim (right): one turn a chelek.
+            subdial(cv, 35f) {
+                val a = ang(n.regaim / 76 * 12)
+                line(cv, 0f, 0f, x(a, 15.0), y(a, 15.0), 2f, paper)
+            }
+            // The hand (3, round, to 78) and the hub (4).
             val a = ang(n.hourF)
-            stroke.strokeWidth = 3.2f; stroke.strokeCap = Paint.Cap.ROUND
-            cv.drawLine((-cos(a) * 10).toFloat(), (-sin(a) * 10).toFloat(), (cos(a) * 86).toFloat(), (sin(a) * 86).toFloat(), stroke)
-            cv.drawCircle(0f, 0f, 4f, fill)
+            line(cv, 0f, 0f, x(a, 78.0), y(a, 78.0), 3f, ink)
+            fill.color = ink; cv.drawCircle(0f, 0f, 4f, fill)
         }
         cv.restore()
     }
 
-    /** The lit part of the disc: the outer limb on the lit side, closed by the terminator. */
-    private fun moon(cv: Canvas, phase: Double, r: Float) {
-        stroke.strokeWidth = 1f
-        cv.drawCircle(0f, 0f, r, stroke)
+    /** An inverted subdial at (dx, 30), r 20: a filled disc, its marks and hands cut out in the background colour. */
+    private inline fun subdial(cv: Canvas, dx: Float, draw: () -> Unit) {
+        cv.save(); cv.translate(dx, 30f)
+        fill.color = ink; cv.drawCircle(0f, 0f, 20f, fill)
+        stroke.strokeWidth = 1.5f; stroke.color = ink; cv.drawCircle(0f, 0f, 20f, stroke)
+        draw()
+        cv.restore()
+    }
+
+    /** The lunisolar aperture: a dome over a horizon, at (0, -26), radius 30. */
+    private fun aperture(cv: Canvas, n: Zmanim.Now) {
+        val cy = -26f; val r = 30f
+        val dome = RectF(-r, cy - r, r, cy + r)
+        val window = Path().apply { moveTo(-r, cy); arcTo(dome, 180f, 180f); close() }
+        fill.color = paper; cv.drawPath(window, fill)
+        // The wheel, in degrees counterclockwise from the right of the horizon: the day's half above it.
+        val sun = if (n.period.day) n.hourF / 12 * 180 else 180 + n.hourF / 12 * 180
+        val phase = Zmanim.moonPhase(t)
+        val moon = sun - phase * 360
+        val wheel = 19.0
+        cv.save(); cv.clipPath(window)
+        body(cv, sun, wheel, cy) { sunDisc(cv) }
+        body(cv, moon, wheel, cy) { moonDisc(cv, phase, 6.5f) }
+        cv.restore()
+        stroke.color = ink; stroke.strokeWidth = 1.5f
+        cv.drawArc(dome, 180f, 180f, false, stroke)
+        cv.drawLine(-r, cy, r, cy, stroke)
+    }
+
+    private inline fun body(cv: Canvas, deg: Double, r: Double, cy: Float, draw: () -> Unit) {
+        val a = Math.toRadians(deg)
+        cv.save(); cv.translate((cos(a) * r).toFloat(), cy - (sin(a) * r).toFloat()); draw(); cv.restore()
+    }
+
+    /** .dn-sun, three quarters of the site's size: a disc and eight rays. */
+    private fun sunDisc(cv: Canvas) {
+        fill.color = ink; cv.drawCircle(0f, 0f, 4.1f, fill)
+        for (i in 0 until 8) {
+            val a = i * Math.PI / 4
+            line(cv, x(a, 6.0), y(a, 6.0), x(a, 8.3), y(a, 8.3), 1.1f, ink)
+        }
+    }
+
+    /** .dn-moon: a disc with its lit part carved out (light theme) or drawn in (dark), as the site's moonPath. */
+    private fun moonDisc(cv: Canvas, phase: Double, r: Float) {
+        fill.color = if (dark) paper else ink
+        cv.drawCircle(0f, 0f, r, fill)
+        stroke.color = ink; stroke.strokeWidth = 1.2f; cv.drawCircle(0f, 0f, r, stroke)
         val waxing = phase < 0.5
         val k = cos(phase * 2 * Math.PI)
         val rx = (abs(k) * r).toFloat()
-        val disc = RectF(-r, -r, r, r)
-        val term = RectF(-rx, -r, rx, r)
         val p = Path().apply {
             moveTo(0f, -r)
-            arcTo(disc, -90f, if (waxing) 180f else -180f)
-            val crescent = k > 0
-            val sweep = if (waxing == crescent) -180f else 180f
-            arcTo(term, 90f, sweep)
+            arcTo(RectF(-r, -r, r, r), -90f, if (waxing) 180f else -180f)
+            arcTo(RectF(-rx, -r, rx, r), 90f, if (waxing == (k > 0)) -180f else 180f)
             close()
         }
+        fill.color = if (dark) ink else paper
         cv.drawPath(p, fill)
     }
 }

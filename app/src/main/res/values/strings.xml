@@ -43,7 +43,7 @@
     <string name="havdalah_fmt">Quiet until %1$d minutes after shkia</string>
     <string name="exact_off">Exact alarms are off, so notifications may come a few minutes late.</string>
     <string name="exact_allow">Allow exact alarms</string>
-    <string name="about">The clock of pelmeniboiler.github.io: the daylight and the night each divided into 12 sha\'ot zmaniyot (GRA), 1080 chalakim to the hour. The tefilot: Siddur Sefard from Sefaria, the Metsudah siddur (1981) with the English of the Metsudah linear siddur by Avrohom Davis (CC-BY), and Torat Emet for what it lacks (CC-BY-NC); the Names are hyphenated. Fonts: EB Garamond and Frank Ruhl Libre (SIL OFL).</string>
+    <string name="about">The clock of pelmeniboiler.github.io: the daylight and the night each divided into 12 sha\'ot zmaniyot (GRA), 1080 chalakim to the hour. The tefilot: Siddur Sefard from Sefaria, the Metsudah siddur (1981) with the English of the Metsudah linear siddur by Avrohom Davis (CC-BY), and Torat Emet for what it lacks (CC-BY-NC); the Names are hyphenated. Fonts: Frank Ruhl Libre (SIL OFL) and Symbola, by George Douros (free for any use).</string>
     <string name="ch_luach">Fasts and days</string>
     <string name="announce_toggle">Announce fasts, the Omer, Chanukah, Rosh Chodesh and the seasons</string>
     <string name="siddur_settings">Siddur</string>
@@ -52,4 +52,6 @@
     <string name="quiet_note">On Shabbat and Yom Tov, from candle lighting until after havdalah, the app sends nothing.</string>
     <string name="siddur">Siddur</string>
     <string name="siddur_source">Siddur Sefard, from Sefaria: the Metsudah siddur (1981) with the Metsudah linear English by Avrohom Davis (CC-BY); what it lacks, from Torat Emet (CC-BY-NC). The Names are hyphenated.</string>
+    <string name="chalakim_label">chalakim</string>
+    <string name="regaim_label">regaim</string>
 </resources>

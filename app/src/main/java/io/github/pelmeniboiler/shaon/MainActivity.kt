@@ -19,35 +19,43 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** The clock, as the site's shaon.zmanim window shows it, with the tefilot under it. */
+/**
+ * The clock, as the site's shaon.zmanim window lays it out (without the window): the dial beside
+ * the readouts (the hour's letter, chalakim and regaim, the date, the place), and behind ⋯ the
+ * sun's times, the zmanim in sha'ot zmaniyot and the molad. The tefilot and the luach under it.
+ */
 class MainActivity : Activity() {
     private lateinit var dial: DialView
     private lateinit var hour: TextView
     private lateinit var chalakim: TextView
+    private lateinit var regaim: TextView
     private lateinit var date: TextView
     private lateinit var sun: TextView
+    private lateinit var zmanTitle: TextView
     private lateinit var zmanim: LinearLayout
     private lateinit var molad: TextView
     private lateinit var tefilot: LinearLayout
     private lateinit var notice: LinearLayout
-    private lateinit var jlmBtn: TextView
-    private lateinit var hereBtn: TextView
+    private lateinit var loc: TextView
+    private lateinit var details: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         // E-ink first: no animation. The readouts are redrawn every 20 seconds, as the site's are in e-ink.
         override fun run() { render(); handler.postDelayed(this, 20_000) }
     }
 
+    private fun px(v: Float) = v * Ui.K
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Ui.window(this)
         val c = this
         val col = Ui.column(c).apply {
-            val p = Ui.dpi(c, 18); setPadding(p, p, p, p)
+            val p = Ui.dpi(c, 14); setPadding(p, p, p, p)
         }
         val top = Ui.row(c)
-        top.addView(Ui.text(c, getString(R.string.app_name), 22f, bold = true), Ui.weight())
-        top.addView(Ui.button(c, getString(R.string.settings), 15f) {
+        top.addView(Ui.text(c, "🕰 " + getString(R.string.app_name), px(16f), bold = true), Ui.weight())
+        top.addView(Ui.button(c, getString(R.string.settings), px(13f)) {
             startActivity(Intent(c, SettingsActivity::class.java)); Ui.noTransition(this)
         })
         col.addView(top, Ui.full())
@@ -55,38 +63,47 @@ class MainActivity : Activity() {
         notice = Ui.column(c)
         col.addView(notice, Ui.full())
 
+        // .zman-top: the dial, and beside it the readouts, right-aligned.
+        val zTop = Ui.row(c).apply { setPadding(0, Ui.dpi(c, 12), 0, Ui.dpi(c, 6)) }
         dial = DialView(c)
-        col.addView(dial, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dpi(c, 8)
-        })
+        zTop.addView(dial, Ui.wrap())
+        zTop.addView(View(c), LinearLayout.LayoutParams(Ui.dpi(c, 14), 1))
+        val read = Ui.column(c).apply { gravity = Gravity.END }
+        fun right(v: TextView) = v.apply { gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL }
+        hour = right(Ui.text(c, "", px(26f), bold = true))
+        chalakim = right(Ui.text(c, "", px(14f)))
+        regaim = right(Ui.text(c, "", px(14f)))
+        date = right(Ui.text(c, "", px(13f)))
+        read.addView(hour, Ui.full())
+        read.addView(chalakim, Ui.full().apply { topMargin = Ui.dpi(c, 6) })
+        read.addView(regaim, Ui.full().apply { topMargin = Ui.dpi(c, 2) })
+        read.addView(View(c).apply { setBackgroundColor(Ui.ink(c)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(c, 1)).apply { topMargin = Ui.dpi(c, 6) })
+        read.addView(date, Ui.full().apply { topMargin = Ui.dpi(c, 6) })
+        loc = Ui.button(c, "", px(12f)) {
+            if (place().here) { Place.saveJerusalem(c); placeChanged() } else askLocation()
+        }
+        read.addView(loc, Ui.wrap().apply { topMargin = Ui.dpi(c, 6); gravity = Gravity.END })
+        zTop.addView(read, Ui.weight())
+        col.addView(zTop, Ui.full())
 
-        val big = Ui.row(c).apply { gravity = Gravity.CENTER }
-        hour = Ui.text(c, "", 30f, bold = true, face = Ui.frank(c))
-        chalakim = Ui.text(c, "", 17f)
-        big.addView(hour, Ui.wrap())
-        big.addView(View(c), LinearLayout.LayoutParams(Ui.dpi(c, 16), 1))
-        big.addView(chalakim, Ui.wrap())
-        col.addView(big, Ui.full())
-
-        date = Ui.text(c, "", 17f).apply { gravity = Gravity.CENTER }
-        col.addView(date, Ui.full())
-        sun = Ui.text(c, "", 15f).apply { gravity = Gravity.CENTER }
-        col.addView(sun, Ui.full())
-
-        val locRow = Ui.row(c).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dpi(c, 8), 0, 0) }
-        jlmBtn = Ui.button(c, getString(R.string.jerusalem), 15f) { Place.saveJerusalem(c); placeChanged() }
-        hereBtn = Ui.button(c, getString(R.string.my_location), 15f) { askLocation() }
-        locRow.addView(jlmBtn, Ui.wrap())
-        locRow.addView(View(c), LinearLayout.LayoutParams(Ui.dpi(c, 8), 1))
-        locRow.addView(hereBtn, Ui.wrap())
-        col.addView(locRow, Ui.full())
-
-        col.addView(Ui.rule(c))
-        col.addView(Ui.text(c, getString(R.string.zmaniyot), 15f, bold = true))
+        // .zman-details: everything secondary folds behind ⋯.
+        col.addView(View(c).apply { setBackgroundColor(Ui.ink(c)) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dpi(c, 1)))
+        details = Ui.column(c).apply { visibility = View.GONE }
+        col.addView(Ui.text(c, "⋯", px(15f)).apply {
+            gravity = Gravity.CENTER; letterSpacing = 0.2f; setPadding(0, Ui.dpi(c, 2), 0, Ui.dpi(c, 2))
+            isClickable = true
+            setOnClickListener { details.visibility = if (details.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        }, Ui.full())
+        sun = Ui.text(c, "", px(13f))
+        details.addView(sun, Ui.full())
+        zmanTitle = Ui.text(c, getString(R.string.zmaniyot), px(11f), bold = true)
+        details.addView(zmanTitle, Ui.full().apply { topMargin = Ui.dpi(c, 6) })
         zmanim = Ui.column(c)
-        col.addView(zmanim, Ui.full())
-        molad = Ui.text(c, "", 15f).apply { setPadding(0, Ui.dpi(c, 8), 0, 0) }
-        col.addView(molad, Ui.full())
+        details.addView(zmanim, Ui.full())
+        molad = Ui.text(c, "", px(11f))
+        details.addView(molad, Ui.full().apply { topMargin = Ui.dpi(c, 6) })
+        col.addView(details, Ui.full())
 
         col.addView(Ui.rule(c))
         col.addView(Ui.text(c, getString(R.string.tefilot), 15f, bold = true))
@@ -118,36 +135,47 @@ class MainActivity : Activity() {
         val t = System.currentTimeMillis()
         val n = Zmanim.now(t, place.lat, place.lon)
         dial.now = n; dial.t = t; dial.invalidate()
-        jlmBtn.isSelected = !place.here; hereBtn.isSelected = place.here
+        loc.text = Ui.sym(this, "📍 " + getString(if (place.here) R.string.my_location else R.string.jerusalem))
         val cal = HebrewDate(place)
         date.text = cal.format(t)
         val fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of(place.tz))
         if (n == null) {
-            hour.text = getString(R.string.polar); chalakim.text = ""; sun.text = ""
+            hour.text = getString(R.string.polar); chalakim.text = ""; regaim.text = ""; sun.text = ""
         } else {
             hour.text = n.letter + "׳"
-            chalakim.text = getString(R.string.chalakim_fmt, n.chalakim.toInt())
-            sun.text = getString(R.string.sun_fmt, fmt.format(Instant.ofEpochMilli(n.period.sun.sunrise)),
-                fmt.format(Instant.ofEpochMilli(n.period.sun.sunset)))
+            chalakim.text = bold(getString(R.string.chalakim_label), String.format(java.util.Locale.ROOT, "%04d", n.chalakim.toInt()))
+            regaim.text = bold(getString(R.string.regaim_label), String.format(java.util.Locale.ROOT, "%02d", n.regaim.toInt()))
+            sun.text = Ui.sym(this, "🌅 " + fmt.format(Instant.ofEpochMilli(n.period.sun.sunrise)) +
+                "    🌇 " + fmt.format(Instant.ofEpochMilli(n.period.sun.sunset)))
         }
-        // The named zmanim, in sha'ot zmaniyot (the dial's own unit, not civil time); the next one inverted.
+        // The named zmanim, in sha'ot zmaniyot (the dial's own unit, not civil time), two columns; the next one bold, with ‣.
         zmanim.removeAllViews()
         val today = Zmanim.sunTimes(t, place.lat, place.lon)
         if (today != null) {
             val next = Zmanim.Zman.entries.firstOrNull { it.at(today) > t }
-            for (z in Zmanim.Zman.entries) zmanim.addView(line(Notifier.zmanName(z), z.isolated, z == next), Ui.full())
+            val zs = Zmanim.Zman.entries
+            for (i in zs.indices step 2) {
+                val r = Ui.row(this)
+                for (z in zs.subList(i, minOf(i + 2, zs.size))) {
+                    r.addView(line(Notifier.zmanName(z), z.isolated, z == next), Ui.weight().apply { marginEnd = Ui.dpi(this@MainActivity, 8) })
+                }
+                zmanim.addView(r, Ui.full())
+            }
         }
         val m = Zmanim.nextMolad(t)
         molad.text = Notifier.moladLine(this, m, cal.monthName(cal.torahDay(m.at).plusDays(3)))
         renderTefilot(n)
     }
 
+    /** "chalakim 0329": the label, and the number bold. */
+    private fun bold(label: String, num: String): CharSequence = android.text.SpannableStringBuilder(label + " ").apply {
+        val st = length; append(num)
+        setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
     private fun line(name: String, value: String, mark: Boolean) = Ui.row(this).apply {
-        setPadding(Ui.dpi(context, 6), Ui.dpi(context, 2), Ui.dpi(context, 6), Ui.dpi(context, 2))
-        val a = Ui.text(context, name, 16f); val b = Ui.text(context, value, 16f, bold = true)
-        if (mark) {
-            setBackgroundColor(Ui.ink(context)); a.setTextColor(Ui.paper(context)); b.setTextColor(Ui.paper(context))
-        }
+        val a = Ui.text(context, (if (mark) "‣ " else "") + name, px(11f), bold = mark)
+        val b = Ui.text(context, value, px(11f), bold = true)
         addView(a, Ui.weight()); addView(b, Ui.wrap())
     }
 

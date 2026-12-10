@@ -36,8 +36,9 @@ night, with 1080 chalakim to the hour. The dial runs counterclockwise with Hebre
 
 It is the site's, so it keeps the site's rules:
 
-- **The theme only**: two colours (the site's light theme, and its dark one at night), its fonts (EB Garamond,
-  Frank Ruhl Libre), no ripples, no fades, no transitions, nothing animated. The clock is redrawn every 20
+- **The theme only**, the site's styles without its windows: two colours (the site's light theme, and its dark
+  one at night), its body font (Frank Ruhl Libre), its symbols in monochrome Symbola, its 2px buttons that invert
+  and square checkboxes, the zman window's layout (the dial beside the readouts, the ⋯ fold), no ripples, no fades, no transitions, nothing animated. The clock is redrawn every 20
   seconds, as the site's is on e-ink.
 - **The Name is never written out**, in any language. The siddur text is rewritten when it is fetched, as
   siddurim print it (יי, אלקים, קל …; English G-d), and `tools/check_names.py` fails the build if any form is
@@ -74,4 +75,4 @@ without them, with the debug key, which installs but can't be updated by a later
 
 ## Licences
 
-The code: see LICENSE. The fonts: SIL OFL (`licenses/`). The siddur text: CC-BY and CC-BY-NC, as above.
+The code: see LICENSE. The fonts: Frank Ruhl Libre, SIL OFL; Symbola, free for any use (`licenses/`). The siddur text: CC-BY and CC-BY-NC, as above.
