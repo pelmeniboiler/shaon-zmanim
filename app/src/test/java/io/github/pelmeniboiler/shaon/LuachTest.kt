@@ -105,6 +105,12 @@ class LuachTest {
         assertEquals("this basis of His", Israeli.en("this basis of His"))
     }
 
+    @Test fun hebNum() {
+        assertEquals("ה׳", HebNum.of(5)); assertEquals("ט״ו", HebNum.of(15)); assertEquals("ט״ז", HebNum.of(16))
+        assertEquals("כ״א", HebNum.of(21)); assertEquals("ל׳", HebNum.of(30)); assertEquals("תשפ״ז", HebNum.year(5787))
+        assertEquals("אדר ב׳", HebNum.month(Heb.ADAR_II, true))
+    }
+
     @Test fun versions() {
         assertTrue(Versions.newer("v0.2.0", "0.1.0"))
         assertTrue(Versions.newer("1.10", "1.9.3"))

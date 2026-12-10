@@ -140,22 +140,79 @@ class DialView(c: Context) : View(c) {
 
     private val col = Face.colors(c)
     private val bmp = Paint(Paint.FILTER_BITMAP_FLAG)
+    /** Where the clock is, for its calendar and what the day is. */
+    var place: Place? = null
 
-    /** The modern look: the baked watch face (Face), the sky in its window, the hands over it. */
+    /** The calendar's wheels and the day's scene, worked out once a minute, not every frame. */
+    private class Cal(val minute: Long, val day: java.time.LocalDate?, val dow: Int, val date: Int, val month: Int, val months: List<String>,
+                      val year: String, val scene: Scene.Now)
+    private var cal: Cal? = null
+    /** Each wheel's place as it turns: where it was, where it is going, and when it set off. */
+    private class Wheel(var from: Float = Float.NaN, var to: Float = 0f, var at: Long = 0L) {
+        fun go(v: Float, size: Int, ms: Long) {
+            if (from.isNaN()) { from = v; to = v; return }
+            if (v == Math.floorMod(to.toInt(), size).toFloat()) return
+            // Always forward, as a calendar's wheels turn.
+            val cur = Math.floorMod(to.toInt(), size); var steps = v.toInt() - cur; if (steps <= 0) steps += size
+            from = pos(ms); to = to.toInt() + steps.toFloat(); at = ms
+        }
+        /** Eased out, a slight overshoot as it clicks home. */
+        fun pos(ms: Long): Float {
+            if (from.isNaN()) return to
+            val u = ((ms - at) / DUR.toFloat()).coerceIn(0f, 1f)
+            val c = 1.7f; val e = 1 + (c + 1) * (u - 1) * (u - 1) * (u - 1) + c * (u - 1) * (u - 1)
+            return from + (to - from) * e
+        }
+        companion object { const val DUR = 900L }
+    }
+    private val dayW = Wheel(); private val dateW = Wheel(); private val monthW = Wheel()
+
+    private fun calendar(t: Long): Cal {
+        val min = t / 60_000
+        cal?.let { if (it.minute == min) return it }
+        val p = place ?: return Cal(min, null, 0, 1, 1, listOf(""), "", Scene.Now(emptyList())).also { cal = it }
+        val day = HebrewDate(p).torahDay(t)
+        val d = Day(day, p.israel, p.jerusalem)
+        val months = (1..13).map { HebNum.month(it, d.leap) }
+        val scene = runCatching { Scene.at(p, t, Prefs.Settings(context).candleMinutes(p)) }.getOrElse { Scene.Now(emptyList()) }
+        return Cal(min, day, d.dow, d.d, d.m, months, HebNum.year(d.y), scene).also { cal = it }
+    }
+
+    private val dates = (1..30).map { HebNum.of(it) }
+
+    /** The modern look: the sky and the day's scene in the window, the wheels under theirs, the plate, its light, the hands. */
     private fun watch(cv: Canvas) {
         val s = width / 220f
         cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
         val n = now
+        val ms = android.os.SystemClock.uptimeMillis()
         val sun = n?.let { Lunisolar.sun(it) } ?: 270.0
         val phase = Zmanim.moonPhase(t)
         val cy = Face.AP_CY; val r = Face.AP_R
+        val k = calendar(t)
+        val night = (1 - Sky.smooth(-.15f, .12f, sin(Math.toRadians(sun)).toFloat()))
         cv.save()
         cv.clipPath(Path().apply { moveTo(-r, cy); arcTo(RectF(-r, cy - r, r, cy + r), 180f, 180f); close() })
-        Sky.draw(cv, cy, r, sun, Lunisolar.moon(sun), phase, android.os.SystemClock.uptimeMillis())
+        Sky.draw(cv, cy, r, sun, Lunisolar.moon(sun), phase, ms)
+        Scene.draw(cv, k.scene, cy, r, night, ms)
         cv.restore()
+        // The wheels, under the plate.
+        if (k.day != null) {
+            dayW.go(k.dow.toFloat(), 7, ms); dateW.go((k.date - 1).toFloat(), 30, ms)
+            monthW.go((k.month - 1).toFloat(), 13, ms)
+            Face.dayWheel(cv, context, dayW.pos(ms), col)
+            Face.drum(cv, context, Face.DATE, dates, dateW.pos(ms), col, 7.4f)
+            Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f)
+            Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f)
+        }
         cv.drawBitmap(Face.texture(context, width), null, RectF(-110f, -110f, 110f, 110f), bmp)
         val light = Sky.light(sun, phase)
-        Face.sheen(cv, light, col)
+        val warm = k.scene.flames.coerceAtMost(9) / 9f * night
+        val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
+        Face.sheen(cv, context, width, lit, col)
+        val la = Math.toRadians(lit.dirDeg)
+        val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
+        Face.appliedPieces(cv, context, col, (lx + Face.LX) / 2, (ly + Face.LY) / 2, lit.color, lit.strength)
         if (n != null) {
             fill.color = col.accent
             if (n.period.day) for (z in Zmanim.Zman.entries) {
@@ -163,11 +220,11 @@ class DialView(c: Context) : View(c) {
                 val a = ang(z.hours)
                 cv.drawCircle(x(a, 83.3), y(a, 83.3), if (z == Zmanim.Zman.CHATZOT) 1.9f else 1.3f, fill)
             }
-            val (lx, ly) = Face.SUBS[0]; val (rx, ry) = Face.SUBS[1]
-            Face.subHand(cv, lx, ly, ang(n.chalakim / 1080 * 12), 10f, 1.8f, col)
-            Face.subHand(cv, lx, ly, ang((n.chalakim % 90) / 90 * 12), 16.5f, .8f, col)
+            val (lx0, ly0) = Face.SUBS[0]; val (rx, ry) = Face.SUBS[1]
+            Face.subHand(cv, lx0, ly0, ang(n.chalakim / 1080 * 12), 10f, 1.8f, col)
+            Face.subHand(cv, lx0, ly0, ang((n.chalakim % 90) / 90 * 12), 16.5f, .8f, col)
             Face.subHand(cv, rx, ry, ang(n.regaim / 76 * 12), 16.5f, 1f, col)
-            Face.hand(cv, (-n.hourF * 30).toFloat(), light.dirDeg, col)
+            Face.hand(cv, (-n.hourF * 30).toFloat(), lx, ly, col)
         }
         cv.restore()
     }

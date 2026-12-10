@@ -234,7 +234,7 @@ class MainActivity : Activity() {
     /** The hand and the hour, its chalakim and regaim. */
     private fun live(place: Place = place(), t: Long = System.currentTimeMillis()): Zmanim.Now? {
         val n = Zmanim.now(t, place.lat, place.lon)
-        dial.now = n; dial.t = t; dial.invalidate()
+        dial.now = n; dial.t = t; dial.place = place; dial.invalidate()
         if (n == null) {
             hour.text = getString(R.string.polar); parts.text = ""; chalakimN.text = "—"; regaimN.text = "—"
         } else {

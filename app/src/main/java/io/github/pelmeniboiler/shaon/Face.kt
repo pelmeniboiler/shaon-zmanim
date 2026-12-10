@@ -2,9 +2,14 @@ package io.github.pelmeniboiler.shaon
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ComposeShader
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -14,207 +19,246 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The modern look's dial as a watch's: after Patek Philippe's guilloché dials, opaline silver by
- * day and deep blue by night. A guilloché centre cut by a rose engine (waved rays, the classic
- * sunburst); a smooth ring for the letters; a snailed chapter ring with applied, faceted batons
- * standing off it on their own shadows; the minutes' track printed at the edge. The subdials are
- * cut into the face and cupped, as on the Speedmaster's and the Marlin's dials, their insides
- * azuré (fine concentric rings), their lips catching the light. The lunisolar aperture is a
- * window with a polished frame, its upper edge shading the sky beneath.
+ * The modern look's dial, built as a dial is built.
  *
- * All of that is baked once, for the dial's size and colours, into one texture: per pixel, a
- * height field (the grooves of each finish) lit from above and a little to the left. A frame
- * draws that texture, a faint sheen that turns with the light of the hour (a sunburst's bow tie),
- * the hands with their shadows a millimetre beneath (the shadow, baked and blurred once, falls away
- * from the light), and the subdials' hands.
+ * The plate: a metal blank cut on a rose engine, its grooves a few tenths of a millimetre wide and
+ * three or four hundredths deep (Patek Philippe's figures). By day it is silvered: an opaline,
+ * fine-grained silver. At night it is flinqué: translucent lacquer over the cut metal, which pools
+ * deeper, and so darker and richer, in the grooves and thins over the crests, where the metal
+ * shows through; its colour is the phone's own (Material You). The centre is cut in waved rays; a
+ * plain ring carries the numerals; the chapter ring is snailed (fine concentric grooves).
+ *
+ * Openings are cut through the plate, each with a plain reserve around it and a polished chamfer
+ * down into it, so the plate's edge, nearer the light, shades what lies beneath: the lunisolar
+ * sky, the day wheel, the date, month and year drums.
+ *
+ * The subdials are pressed into the plate as cups (the Speedmaster's recessed counters, the Marlin
+ * Jet's concave dial), azuré inside: their walls toward the light in the rim's shadow, the far
+ * walls lit, the rim's edge catching a line of light. Their little applied batons stand proud of
+ * the cup's floor and run into its wall where the curve rises past them.
+ *
+ * The numerals are applied: the Hebrew letters cut from white gold (Patek's markers are 18k gold),
+ * set on the plate with flat polished tops and bevelled edges, standing on their shadows; so are
+ * the batons.
+ *
+ * Baked: the plate (every pixel's relief, finish and the room's light from above) once for the
+ * dial's size and colours, with maps of where the grooves' crests are. A frame adds only what
+ * moves with the light of the hour: the grooves' glints (a crest map lit through a sweep turned
+ * to the light: a sunburst's rays catch it across the light, a snailed ring's circles along it),
+ * the lacquer's gloss, the applied pieces' bevels, the hands and their shadows.
  */
 object Face {
-    /** The face's colours: base, the letter ring, the cups, the print, the hands' two facets, the batons'. */
-    class Colors(val dark: Boolean, val base: Int, val ring: Int, val cup: Int, val print: Int,
-                 val handLit: Int, val handShade: Int, val metalLit: Int, val metalShade: Int, val accent: Int)
+    class Colors(val dark: Boolean, val base: Int, val metal: Int, val print: Int, val disc: Int, val discPrint: Int,
+                 val handLit: Int, val handShade: Int, val goldLit: Int, val goldMid: Int, val goldShade: Int, val accent: Int)
 
     fun colors(c: Context): Colors {
         val p = Ui.pal(c)
         return if (!Ui.night(c)) Colors(false,
-            Ui.blend(0xFFE9ECEF.toInt(), p.primaryContainer, .12f), Ui.blend(0xFFF3F4F6.toInt(), p.primaryContainer, .06f),
-            Ui.blend(0xFFDDE1E6.toInt(), p.primaryContainer, .14f), Ui.blend(0xFF1A2233.toInt(), p.onPrimaryContainer, .35f),
-            Ui.blend(p.primary, 0xFFFFFFFF.toInt(), .18f), Ui.blend(p.onPrimaryContainer, 0xFF000000.toInt(), .1f),
-            0xFFFFFFFF.toInt(), 0xFF8F99A8.toInt(), p.primary)
+            base = Ui.blend(0xFFE3E1DB.toInt(), p.primaryContainer, .06f), metal = 0xFFF2F1EE.toInt(), print = 0xFF1A1E28.toInt(),
+            disc = 0xFFF7F5F0.toInt(), discPrint = 0xFF14161C.toInt(),
+            // Heat-blued steel.
+            handLit = 0xFF5A86E8.toInt(), handShade = 0xFF101C52.toInt(),
+            goldLit = 0xFFFFFFFF.toInt(), goldMid = 0xFFCDD2DA.toInt(), goldShade = 0xFF697282.toInt(), accent = 0xFF1D3F9E.toInt())
         else Colors(true,
-            Ui.blend(p.primaryContainer, 0xFF000000.toInt(), .58f), Ui.blend(p.primaryContainer, 0xFF000000.toInt(), .5f),
-            Ui.blend(p.primaryContainer, 0xFF000000.toInt(), .7f), 0xFFDCE2EC.toInt(),
-            0xFFF4F6F9.toInt(), 0xFF8D96A3.toInt(), 0xFFF4F6F9.toInt(), 0xFF7D8796.toInt(), p.primary)
+            base = Ui.blend(Ui.blend(p.primaryContainer, p.primary, .25f), 0xFF000000.toInt(), .42f), metal = 0xFFC9D0DA.toInt(),
+            print = 0xFFE9EDF3.toInt(), disc = 0xFF16191F.toInt(), discPrint = 0xFFE8ECF2.toInt(),
+            // Rhodium-plated white gold.
+            handLit = 0xFFF8FAFD.toInt(), handShade = 0xFF7C8594.toInt(),
+            goldLit = 0xFFFFFFFF.toInt(), goldMid = 0xFFC3C9D2.toInt(), goldShade = 0xFF5E6776.toInt(), accent = p.primary)
     }
 
-    // The geometry, in the dial's units (220 across, the centre at 0, 0).
+    // The geometry, in the dial's units (220 across, the centre at 0, 0, y down).
     const val R = 104f
     private const val GUILLOCHE = 66.5f; private const val LETTERS = 82.5f
-    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f
+    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 3.2f
     const val AP_CY = -26f; const val AP_R = 30f
-    /** Toward the light the face is lit by (screen axes, y down): from above, a little left. */
-    private const val LX = -.42f; private const val LY = -.91f
+    /** The windows: date (right), month (left), year (below the centre): centre, half-width, half-height. */
+    val DATE = floatArrayOf(50f, -4f, 7.5f, 5.2f); val MONTH = floatArrayOf(-48.5f, -4f, 12.5f, 5.2f)
+    val YEAR = floatArrayOf(0f, 37.5f, 11.5f, 4.8f)
+    /** The day wheel's arc window at the bottom: radii and half its span. */
+    const val DAY_R0 = 50f; const val DAY_R1 = 60f; const val DAY_SPAN = .3f
+    /** The room's light: from above, a little to the left (toward the light, y down). */
+    const val LX = -.38f; const val LY = -.925f
 
-    private var cache: Pair<String, Bitmap>? = null
+    private class Baked(val key: String, val plate: Bitmap, val rays: Bitmap, val rings: Bitmap)
+    private var cache: Baked? = null
 
-    fun texture(c: Context, size: Int): Bitmap {
+    private fun baked(c: Context, size: Int): Baked {
         val col = colors(c)
-        val px = minOf(size, 1100).coerceAtLeast(64)
-        val key = "$px ${col.base} ${col.print} ${col.accent}"
-        cache?.let { if (it.first == key) return it.second }
-        return bake(c, px, col).also { cache = key to it }
+        val px = min(size, 1100).coerceAtLeast(64)
+        val key = "$px ${col.base} ${col.print}"
+        cache?.let { if (it.key == key) return it }
+        return bake(c, px, col).also { cache = it }
     }
+
+    fun texture(c: Context, size: Int) = baked(c, size).plate
 
     private fun smooth(a: Float, b: Float, x: Float) = Sky.smooth(a, b, x)
 
-    private fun shadeOf(c: Int, s: Float): Int {
+    private fun shade(c: Int, s: Float): Int {
         fun ch(sh: Int) = (((c shr sh) and 255) * s).toInt().coerceIn(0, 255) shl sh
         return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
     }
 
-    private fun bake(c: Context, px: Int, col: Colors): Bitmap {
+    // The openings, as signed distances (negative inside).
+    private fun sdBox(x: Float, y: Float, b: FloatArray, r: Float = 1.6f): Float {
+        val qx = abs(x - b[0]) - b[2] + r; val qy = abs(y - b[1]) - b[3] + r
+        return hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - r
+    }
+    private fun sdDome(x: Float, y: Float) = max(hypot(x, y - AP_CY) - AP_R, y - AP_CY)
+    private fun sdDay(x: Float, y: Float): Float {
+        val rho = hypot(x, y); val a = abs(atan2(y, x) - (PI / 2).toFloat())
+        return max(abs(rho - (DAY_R0 + DAY_R1) / 2) - (DAY_R1 - DAY_R0) / 2, (a - DAY_SPAN) * rho)
+    }
+    fun sdHoles(x: Float, y: Float) = min(min(sdDome(x, y), sdDay(x, y)), min(sdBox(x, y, DATE), min(sdBox(x, y, MONTH), sdBox(x, y, YEAR))))
+
+    /** The cup's floor height at [d] from a subdial's centre: the rim at the plate (0), the middle [CUP] below. */
+    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R))
+
+    private fun bake(c: Context, px: Int, col: Colors): Baked {
         val k = px / 220f
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
         cv.scale(k, k); cv.translate(110f, 110f)
-        // The dial's shadow on the page, soft (One UI's floating disc).
-        val sh = shadow(px / 4, 104f / 110f, 6) { p, cvs, s -> cvs.drawCircle(s / 2f, s / 2f, s / 2f * 104f / 110f, p) }
-        val sp = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 150 else 60 }
-        cv.drawBitmap(sh, null, RectF(-110f, -107.5f, 110f, 112.5f), sp)
+        // The dial's shadow on the page.
+        val sh = silhouette(px / 4, 5) { p, cvs, s -> cvs.drawCircle(s / 2f, s / 2f, s / 2f * R / 110f, p) }
+        cv.drawBitmap(sh, null, RectF(-110f, -107f, 110f, 113f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 160 else 70 })
 
-        // The face, per pixel.
-        val pix = IntArray(px * px)
-        val ap = AP_R; val acy = AP_CY
+        val pix = IntArray(px * px); val rays = IntArray(px * px); val rings = IntArray(px * px)
+        val tau = (2 * PI).toFloat()
         for (yy in 0 until px) for (xx in 0 until px) {
             val x = (xx + .5f) / k - 110; val y = (yy + .5f) / k - 110
             val rho = sqrt(x * x + y * y)
             if (rho > R) continue
+            val i = yy * px + xx
             val rx = if (rho > 0) x / rho else 0f; val ry = if (rho > 0) y / rho else 0f
-            // The aperture: a hole; its upper rim's shadow falls on the sky.
-            val adx = x; val ady = y - acy; val ad = sqrt(adx * adx + ady * ady)
-            if (y < acy && ad < ap) {
-                val toward = ((-(adx / ad) * LX - (ady / ad) * LY) * .5f + .5f)
-                val a = .55f * exp(-(ap - ad) / 1.8f) * (.25f + .75f * toward)
-                pix[yy * px + xx] = ((255 * a).toInt() shl 24)
+            val grain = (Sky.hash(xx, yy, 77) - .5f) * (if (col.dark) .02f else .035f)
+
+            // The subdials' cups.
+            var cup = -1
+            for ((j, s) in SUBS.withIndex()) if (hypot(x - s.first, y - s.second) < SUB_R) cup = j
+            if (cup >= 0) {
+                val (sx, sy) = SUBS[cup]; val dx = x - sx; val dy = y - sy; val d = sqrt(dx * dx + dy * dy)
+                val ux = if (d > 0) dx / d else 0f; val uy = if (d > 0) dy / d else 0f
+                // Azurage: concentric grooves stamped into the floor.
+                val az = .5f + .5f * cos(tau * d / .7f)
+                var gx = ux * 2 * CUP * d / (SUB_R * SUB_R); var gy = uy * 2 * CUP * d / (SUB_R * SUB_R)
+                val azs = -.06f * sin(tau * d / .7f) * tau / .7f * smooth(1f, 3f, d)
+                gx += ux * azs * .25f; gy += uy * azs * .25f
+                var b = 1 + .55f * (-gx * LX - gy * LY)
+                // The wall toward the light lies in the rim's shadow.
+                b *= 1 - .32f * smooth(SUB_R - 8, SUB_R - .5f, d) * max(0f, ux * LX + uy * LY)
+                // The rim: a sharp edge, its inside chamfer catching the light where it faces it.
+                if (d > SUB_R - .7f) b = 1.1f + .45f * (ux * LX + uy * LY)
+                b *= .97f + .05f * az
+                pix[i] = shade(if (col.dark) Ui.blend(col.base, 0xFF000000.toInt(), .18f) else Ui.blend(col.base, 0xFF000000.toInt(), .03f), b + grain)
+                rings[i] = (((az * az * az) * 160 * smooth(2f, 5f, d)).toInt() shl 24) or 0xFFFFFF
                 continue
             }
-            var gx = 0f; var gy = 0f; var base = col.base; var amt = 1f; var extra = 1f
-            // A subdial's cup?
-            var inCup = false
-            for ((sx, sy) in SUBS) {
-                val dx = x - sx; val dy = y - sy; val d = sqrt(dx * dx + dy * dy)
-                if (d < SUB_R + 1.6f) {
-                    inCup = true
-                    val ux = if (d > 0) dx / d else 0f; val uy = if (d > 0) dy / d else 0f
-                    if (d <= SUB_R) {
-                        // Cupped: a bowl (higher toward the rim), azuré, its wall toward the light in the rim's shade.
-                        val depth = 3.2f
-                        val slope = 2 * depth * d / (SUB_R * SUB_R)
-                        val az = .09f * cos(2 * PI.toFloat() * d / .75f) * 2 * PI.toFloat() / .75f * smooth(1.5f, 4f, d)
-                        gx = ux * (slope + az * .04f); gy = uy * (slope + az * .04f)
-                        base = col.cup; amt = .55f
-                        val wall = smooth(SUB_R - 7, SUB_R, d) * maxOf(0f, ux * LX + uy * LY)
-                        extra = 1 - .28f * wall
-                    } else {
-                        // The lip: a polished step, convex.
-                        gx = -ux * 1.6f; gy = -uy * 1.6f; base = col.cup; amt = .9f
-                    }
-                }
+
+            val s = sdHoles(x, y)
+            if (s < 0) {
+                // Beneath an opening: the plate above, toward the light, shades what is under it.
+                val toward = sdHoles(x + LX * 1.7f, y + LY * 1.7f)
+                val a = .62f * smooth(-.7f, .9f, toward) + .3f * exp(s / .9f)
+                pix[i] = ((255 * a.coerceIn(0f, .85f)).toInt() shl 24)
+                continue
             }
-            // The aperture's frame: a polished ring and the horizon's bar.
-            if (!inCup && ((y < acy && ad < ap + 1.7f) || (y >= acy && y < acy + 1.7f && abs(x) < ap + 1.7f))) {
-                val ux = if (y < acy) adx / ad else 0f; val uy = if (y < acy) ady / ad else 1f
-                gx = -ux * 1.4f; gy = -uy * 1.4f; base = col.cup; amt = .9f
-            } else if (!inCup) when {
-                rho > R - 1.5f -> { gx = rx * 2.2f; gy = ry * 2.2f; amt = .9f } // the edge, bevelled down
-                rho > LETTERS + 1.5f -> {
-                    // Snailing: fine concentric grooves.
+            if (s < .9f) {
+                // The chamfer: polished metal sloping down into the opening.
+                val e = .2f
+                val gx = (sdHoles(x + e, y) - sdHoles(x - e, y)) / (2 * e); val gy = (sdHoles(x, y + e) - sdHoles(x, y - e)) / (2 * e)
+                val lit = -(-gx * LX - gy * LY)
+                pix[i] = shade(col.metal, .78f + .42f * lit)
+                continue
+            }
+            val reserve = s < 2.6f
+            var crest: Float
+            var gx = 0f; var gy = 0f; var amt: Float
+            when {
+                rho > R - 1.2f -> { gx = rx * 2.4f; gy = ry * 2.4f; amt = .9f; crest = .7f }
+                rho > LETTERS + 1.2f -> {
                     val per = 1.05f
-                    val dr = .22f * cos(2 * PI.toFloat() * rho / per) * 2 * PI.toFloat() / per
+                    crest = .5f + .5f * cos(tau * rho / per)
+                    val dr = -.5f * sin(tau * rho / per) * tau / per * .14f
                     gx = rx * dr; gy = ry * dr; amt = .5f
+                    rings[i] = ((crest * crest * crest * crest * 255).toInt() shl 24) or 0xFFFFFF
                 }
-                rho > LETTERS -> { gx = -rx * 1.5f; gy = -ry * 1.5f; amt = .8f; extra = .9f } // an engraved line
-                rho > GUILLOCHE + 1.5f -> { base = col.ring; amt = 0f }
-                rho > GUILLOCHE -> { gx = -rx * 1.5f; gy = -ry * 1.5f; amt = .8f; extra = .9f }
+                rho > LETTERS -> { gx = -rx * 1.6f; gy = -ry * 1.6f; amt = .7f; crest = .2f }
+                rho > GUILLOCHE + 1.2f || reserve -> { amt = 0f; crest = .65f }
+                rho > GUILLOCHE -> { gx = -rx * 1.6f; gy = -ry * 1.6f; amt = .7f; crest = .2f }
                 else -> {
                     // The rose engine's waved rays: h = ½·cos(Nθ + A·sin(ωρ)), its slope taken exactly.
-                    val n = 110f; val aa = 1.15f; val w = .52f
+                    val n = 120f; val aa = 1.1f; val w = .55f
                     val th = atan2(y, x)
                     val ph = n * th + aa * sin(w * rho)
-                    val s = -.5f * sin(ph) * smooth(3f, 14f, rho)
-                    val dRho = s * aa * w * cos(w * rho) * .9f
-                    val dTh = s * n / maxOf(rho, 1f) * .9f
+                    val fade = smooth(4f, 16f, rho)
+                    crest = .5f + .5f * cos(ph) * fade
+                    val sl = -.5f * sin(ph) * fade * .7f
+                    val dRho = sl * aa * w * cos(w * rho)
+                    val dTh = sl * n / max(rho, 1f)
                     gx = rx * dRho - ry * dTh; gy = ry * dRho + rx * dTh
-                    amt = .32f
+                    amt = .3f
+                    val c4 = crest * crest; rays[i] = ((c4 * c4 * 255 * fade).toInt() shl 24) or 0xFFFFFF
                 }
             }
             val lit = -gx * LX - gy * LY
-            var b = (1 + amt * .22f * lit) * extra
-            // A little opaline glow toward the centre.
-            b *= 1 + .04f * (1 - rho / R)
-            pix[yy * px + xx] = shadeOf(base, b)
+            val b = 1 + amt * .2f * lit
+            val base = if (!col.dark) shade(col.base, .955f + .07f * crest)
+            else Ui.blend(shade(col.base, .62f), Ui.blend(col.base, col.metal, .2f), crest * .85f)
+            // A slight warmth toward the middle, as opaline and lacquer both hold the light.
+            pix[i] = shade(base, (b + grain) * (1 + .035f * (1 - rho / R)))
         }
-        val face = Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888)
-        cv.drawBitmap(face, null, RectF(-110f, -110f, 110f, 110f), Paint(Paint.FILTER_BITMAP_FLAG))
+        val plate = Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888)
+        cv.drawBitmap(plate, null, RectF(-110f, -110f, 110f, 110f), Paint(Paint.FILTER_BITMAP_FLAG))
 
-        // The printed minutes' track and the letters.
+        // Printed: the minutes' track at the edge; the counters' scales on their cups (the ink follows the azurage).
         val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.BUTT; color = col.print }
-        for (i in 0 until 72) {
-            if (i % 6 == 0) continue
-            val a = ang(i / 6.0)
-            ink.strokeWidth = .55f; ink.alpha = 170
-            cv.drawLine(x(a, 100.2f), y(a, 100.2f), x(a, 102.6f), y(a, 102.6f), ink)
+        for (j in 0 until 72) {
+            if (j % 6 == 0) continue
+            val a = ang(j / 6.0)
+            ink.strokeWidth = .5f; ink.alpha = 190
+            cv.drawLine(x(a, 100.4f), y(a, 100.4f), x(a, 102.7f), y(a, 102.7f), ink)
+        }
+        ink.alpha = 230
+        for ((sx, sy) in SUBS) for (j in 0 until 36) {
+            if (j % 9 == 0) continue
+            val a = ang(j / 3.0); val major = j % 3 == 0
+            ink.strokeWidth = if (major) .7f else .35f
+            cv.drawLine(sx + x(a, if (major) 15.6f else 17f), sy + y(a, if (major) 15.6f else 17f), sx + x(a, 18.6f), sy + y(a, 18.6f), ink)
         }
         ink.alpha = 255
-        val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col.print; typeface = Ui.frank(c); textAlign = Paint.Align.CENTER; textSize = 14.5f }
-        for (i in 0 until 12) {
-            val a = ang(i.toDouble())
-            cv.drawText(Zmanim.HOUR_LETTERS[i], x(a, 74.5f), y(a, 74.5f) + 5f, letters)
+
+        // The applied pieces' shadows, soft, cast by the room's light.
+        val sil = silhouette(px / 2, 3) { p, cvs, s ->
+            cvs.save(); cvs.scale(s / 220f, s / 220f); cvs.translate(110f, 110f)
+            for (path in applied(c)) cvs.drawPath(path, p)
+            cvs.restore()
         }
-        // The subdials' marks.
-        for ((sx, sy) in SUBS) for (i in 0 until 12) {
-            val a = ang(i.toDouble()); val major = i % 3 == 0
-            ink.strokeWidth = if (major) 1f else .5f
-            cv.drawLine(sx + x(a, if (major) 13.5f else 15.5f), sy + y(a, if (major) 13.5f else 15.5f), sx + x(a, 18f), sy + y(a, 18f), ink)
+        cv.drawBitmap(sil, null, RectF(-110f - LX * 1.1f, -110f - LY * 1.1f, 110f - LX * 1.1f, 110f - LY * 1.1f),
+            Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 210 else 120 })
+        // The counters' batons cast short shadows on their floors, and none where they have gone into the wall.
+        for ((sx, sy) in SUBS) {
+            cv.save(); cv.clipPath(Path().apply { addCircle(sx, sy, buried(), Path.Direction.CW) })
+            ink.color = 0; ink.alpha = if (col.dark) 140 else 70
+            for (path in subBatons(sx, sy)) { cv.save(); cv.translate(-LX * .7f, -LY * .7f); cv.drawPath(path, ink); cv.restore() }
+            cv.restore()
         }
 
-        // The applied batons: a shadow beneath, then two facets meeting in a ridge, the double one at the top.
-        val batons = Path()
-        fun baton(a: Double, off: Float) = Path().apply {
-            val w = 1.9f; val r0 = 86.5f; val r1 = 98.5f
-            val px0 = -sin(a).toFloat(); val py0 = cos(a).toFloat()
-            fun p(r: Float, s: Float) = floatArrayOf(x(a, r) + px0 * (s + off), y(a, r) + py0 * (s + off))
-            val q = listOf(p(r0, -w), p(r1, -w), p(r1, w), p(r0, w))
-            moveTo(q[0][0], q[0][1]); for (j in 1..3) lineTo(q[j][0], q[j][1]); close()
-        }
-        val all = mutableListOf<Pair<Double, Float>>()
-        for (i in 0 until 12) { val a = ang(i.toDouble()); if (i == 0) { all += a to -2.6f; all += a to 2.6f } else all += a to 0f }
-        for ((a, o) in all) batons.addPath(baton(a, o))
-        val bs = shadow(px / 2, 1f, 3) { p, cvs, s -> cvs.save(); cvs.scale(s / 220f, s / 220f); cvs.translate(110f, 110f); cvs.drawPath(batons, p); cvs.restore() }
-        cv.drawBitmap(bs, null, RectF(-110f + .7f, -110f + 1.3f, 110f + .7f, 110f + 1.3f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 200 else 120 })
-        val metal = Paint(Paint.ANTI_ALIAS_FLAG)
-        for ((a, o) in all) {
-            // Each facet lit as it faces the light: its side's normal against the light's direction.
-            val nx = -sin(a).toFloat(); val ny = cos(a).toFloat()
-            val lit1 = (nx * LX + ny * LY) * .5f + .5f
-            val w = 1.9f; val r0 = 86.5f; val r1 = 98.5f
-            fun pt(r: Float, s: Float) = floatArrayOf(x(a, r) + nx * (s + o), y(a, r) + ny * (s + o))
-            for ((s0, s1, l) in listOf(Triple(0f, w, lit1), Triple(-w, 0f, 1 - lit1))) {
-                val q = listOf(pt(r0, s0), pt(r1, s0), pt(r1, s1), pt(r0, s1))
-                metal.color = Ui.blend(col.metalShade, col.metalLit, l)
-                cv.drawPath(Path().apply { moveTo(q[0][0], q[0][1]); for (j in 1..3) lineTo(q[j][0], q[j][1]); close() }, metal)
-            }
-            metal.style = Paint.Style.STROKE; metal.strokeWidth = .3f; metal.color = Ui.alpha(col.metalShade, .9f)
-            cv.drawPath(baton(a, o), metal); metal.style = Paint.Style.FILL
-        }
-        return out
+        return Baked("$px ${col.base} ${col.print}", out,
+            Bitmap.createBitmap(rays, px, px, Bitmap.Config.ARGB_8888).extractAlpha(),
+            Bitmap.createBitmap(rings, px, px, Bitmap.Config.ARGB_8888).extractAlpha())
     }
 
-    /** A soft shadow: [draw] a silhouette into a small square bitmap, box-blurred [passes] times. */
-    private fun shadow(s: Int, @Suppress("UNUSED_PARAMETER") scale: Float, rad: Int, draw: (Paint, Canvas, Int) -> Unit): Bitmap {
+    /** A soft silhouette: [draw] in black into a small square, box-blurred. */
+    private fun silhouette(s: Int, rad: Int, draw: (Paint, Canvas, Int) -> Unit): Bitmap {
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         draw(Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }, Canvas(b), s)
         blur(b, rad)
@@ -241,11 +285,165 @@ object Face {
     private fun x(a: Double, r: Float) = (cos(a) * r).toFloat()
     private fun y(a: Double, r: Float) = (sin(a) * r).toFloat()
 
+    // The applied pieces.
+
+    private var appliedPaths: List<Path>? = null
+    private var letterPaths: List<Path>? = null
+
+    /** The Hebrew numerals as outlines, set on the plain ring, upright. */
+    private fun letters(c: Context): List<Path> = letterPaths ?: run {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.frank(c); textSize = 15.5f; textAlign = Paint.Align.CENTER }
+        (0 until 12).map { i ->
+            val a = ang(i.toDouble())
+            Path().also { p.getTextPath(Zmanim.HOUR_LETTERS[i], 0, Zmanim.HOUR_LETTERS[i].length, x(a, 74.5f), y(a, 74.5f) + 5.4f, it) }
+        }
+    }.also { letterPaths = it }
+
+    /** The batons: two at the top, one at each other hour, on the chapter ring. */
+    private fun batons(): List<Path> = (0 until 12).flatMap { i ->
+        val a = ang(i.toDouble())
+        (if (i == 0) listOf(-2.4f, 2.4f) else listOf(0f)).map { o ->
+            val nx = -sin(a).toFloat(); val ny = cos(a).toFloat(); val w = 1.75f
+            fun p(r: Float, s: Float) = floatArrayOf(x(a, r) + nx * (s + o), y(a, r) + ny * (s + o))
+            val q = listOf(p(86.5f, -w), p(98.5f, -w), p(98.5f, w), p(86.5f, w))
+            Path().apply { moveTo(q[0][0], q[0][1]); for (j in 1..3) lineTo(q[j][0], q[j][1]); close() }
+        }
+    }
+
+    private fun applied(c: Context): List<Path> = appliedPaths ?: (letters(c) + batons()).also { appliedPaths = it }
+
+    /** Where a counter's baton, its top a little above the cup's floor where it starts, runs into the rising wall. */
+    private const val SUB_IN = 11.5f; private const val SUB_TALL = .95f
+    fun buried(): Float = SUB_R * sqrt(1 - (-(cupH(SUB_IN) + SUB_TALL)) / CUP)
+
+    private fun subBatons(sx: Float, sy: Float): List<Path> = (0 until 4).map { j ->
+        val a = ang(j * 3.0); val nx = -sin(a).toFloat(); val ny = cos(a).toFloat(); val w = .75f
+        fun p(r: Float, s: Float) = floatArrayOf(sx + x(a, r) + nx * s, sy + y(a, r) + ny * s)
+        val q = listOf(p(SUB_IN, -w), p(19f, -w), p(19f, w), p(SUB_IN, w))
+        Path().apply { moveTo(q[0][0], q[0][1]); for (i in 1..3) lineTo(q[i][0], q[i][1]); close() }
+    }
+
+    private val hp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /**
+     * The applied pieces in the light: each flat, polished top reflecting the room (darker away
+     * from the light), its bevelled edges bright on the side toward the light at [lx], [ly] and
+     * dark on the other.
+     */
+    fun appliedPieces(cv: Canvas, c: Context, col: Colors, lx: Float, ly: Float, tint: Int, strength: Float) {
+        val lit = Ui.blend(col.goldLit, tint, .25f * strength)
+        fun piece(path: Path, bounds: RectF, edge: Float) {
+            hp.style = Paint.Style.STROKE; hp.strokeJoin = Paint.Join.ROUND; hp.strokeWidth = edge
+            cv.save(); cv.translate(-lx * .22f, -ly * .22f); hp.color = col.goldShade; cv.drawPath(path, hp); cv.restore()
+            cv.save(); cv.translate(lx * .22f, ly * .22f); hp.color = lit; cv.drawPath(path, hp); cv.restore()
+            hp.style = Paint.Style.FILL
+            val cx = bounds.centerX(); val cy = bounds.centerY(); val half = max(bounds.width(), bounds.height()) / 2 + 1
+            hp.shader = LinearGradient(cx + lx * half, cy + ly * half, cx - lx * half, cy - ly * half,
+                intArrayOf(lit, col.goldMid, Ui.blend(col.goldMid, col.goldShade, .55f)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+            cv.drawPath(path, hp); hp.shader = null
+        }
+        val b = RectF()
+        for (path in letters(c)) { path.computeBounds(b, true); piece(path, b, .55f) }
+        for (path in batons()) { path.computeBounds(b, true); piece(path, b, .4f) }
+        // The counters' batons: only as far as they stand out of the cup.
+        for ((sx, sy) in SUBS) {
+            cv.save(); cv.clipPath(Path().apply { addCircle(sx, sy, buried(), Path.Direction.CW) })
+            for (path in subBatons(sx, sy)) { path.computeBounds(b, true); piece(path, b, .3f) }
+            cv.restore()
+            // Where each meets the wall, a dark line: the cup's surface closing over it.
+            hp.style = Paint.Style.STROKE; hp.strokeWidth = .35f; hp.color = Ui.alpha(0xFF000000.toInt(), .45f)
+            for (j in 0 until 4) {
+                val a = ang(j * 3.0); val deg = Math.toDegrees(a).toFloat()
+                cv.drawArc(RectF(sx - buried(), sy - buried(), sx + buried(), sy + buried()), deg - 4.5f, 9f, false, hp)
+            }
+            hp.style = Paint.Style.FILL
+        }
+    }
+
+    /** The grooves' glints in the light of the hour, and the lacquer's gloss. */
+    fun sheen(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors) {
+        val bk = baked(c, size)
+        val la = (-light.dirDeg).toFloat()
+        val glint = Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .5f), (if (col.dark) .5f else .7f) * light.strength)
+        fun lit(mask: Bitmap, turn: Float) {
+            val m = BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setScale(220f / mask.width, 220f / mask.height); postTranslate(-110f, -110f) })
+            }
+            val sweep = SweepGradient(0f, 0f, intArrayOf(glint, 0, 0, glint, 0, 0, glint), floatArrayOf(0f, .1f, .4f, .5f, .6f, .9f, 1f))
+                .apply { setLocalMatrix(Matrix().apply { setRotate(la + turn) }) }
+            hp.shader = ComposeShader(m, sweep, PorterDuff.Mode.SRC_IN)
+            cv.drawCircle(0f, 0f, R, hp)
+            hp.shader = null
+        }
+        // Radial grooves catch the light where they run across it; concentric ones where they run along it.
+        lit(bk.rays, 90f)
+        lit(bk.rings, 0f)
+        // The finish's broad reflection, toward the light.
+        val la2 = Math.toRadians(light.dirDeg)
+        val gx = (cos(la2) * 40).toFloat(); val gy = (-sin(la2) * 40).toFloat()
+        hp.shader = RadialGradient(gx, gy, 95f, intArrayOf(Ui.alpha(0xFFFFFFFF.toInt(), if (col.dark) .07f else .05f), 0), null, Shader.TileMode.CLAMP)
+        cv.drawCircle(0f, 0f, R, hp)
+        hp.shader = RadialGradient(0f, AP_CY, 150f, intArrayOf(Ui.alpha(light.color, .08f * light.strength), 0), null, Shader.TileMode.CLAMP)
+        cv.drawCircle(0f, 0f, R, hp)
+        hp.shader = null
+    }
+
+    // The wheels and drums under the windows.
+
+    private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** A drum seen through a window [w]: its labels rolling past at [pos] (an index, fractional while it turns). */
+    fun drum(cv: Canvas, c: Context, w: FloatArray, labels: List<String>, pos: Float, col: Colors, size: Float) {
+        val r = RectF(w[0] - w[2] - 1, w[1] - w[3] - 1, w[0] + w[2] + 1, w[1] + w[3] + 1)
+        cv.save(); cv.clipRect(r)
+        tp.color = col.disc; cv.drawRect(r, tp)
+        tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = size; tp.color = col.discPrint
+        tp.isFakeBoldText = true
+        val step = w[3] * 2.3f
+        val base = kotlin.math.floor(pos).toInt()
+        for (k in base - 1..base + 2) {
+            val label = labels[Math.floorMod(k, labels.size)]
+            val yy = w[1] + (k - pos) * step
+            cv.drawText(label, w[0], yy + size * .36f, tp)
+        }
+        tp.isFakeBoldText = false
+        // The drum's curve: darker as it turns away, top and bottom.
+        tp.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(Ui.alpha(0xFF000000.toInt(), .35f), 0, 0, Ui.alpha(0xFF000000.toInt(), .3f)),
+            floatArrayOf(0f, .35f, .65f, 1f), Shader.TileMode.CLAMP)
+        cv.drawRect(r, tp); tp.shader = null
+        cv.restore()
+    }
+
+    /** The day wheel under its arc: the weekdays around a ring, [pos] the one at the window (fractional while it jumps). */
+    fun dayWheel(cv: Canvas, c: Context, pos: Float, col: Colors) {
+        cv.save()
+        val mid = (DAY_R0 + DAY_R1) / 2
+        cv.clipPath(Path().apply {
+            addCircle(0f, 0f, DAY_R1 + 1, Path.Direction.CW); addCircle(0f, 0f, DAY_R0 - 1, Path.Direction.CCW)
+            fillType = Path.FillType.WINDING
+        })
+        tp.style = Paint.Style.STROKE; tp.strokeWidth = DAY_R1 - DAY_R0 + 2; tp.color = col.disc
+        cv.drawCircle(0f, 0f, mid, tp); tp.style = Paint.Style.FILL
+        tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 7.2f; tp.color = col.discPrint; tp.isFakeBoldText = true
+        val each = 360f / 7
+        for (k in 0 until 7) {
+            val deg = (k - pos) * each
+            val dd = ((deg % 360) + 360) % 360
+            if (min(dd, 360 - dd) > 60) continue
+            cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.5f, tp); cv.restore()
+        }
+        tp.isFakeBoldText = false
+        // The ring's curve across its width.
+        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, 0, Ui.alpha(0xFF000000.toInt(), .3f)),
+            floatArrayOf(0f, (DAY_R0 - 1) / (DAY_R1 + 1), 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(0f, 0f, DAY_R1 + 1, tp); tp.shader = null
+        cv.restore()
+    }
+
     // The hands.
 
-    /** The hour hand's outline, pointing up from the centre: a dauphine, widest a little out, a short counterweight. */
+    /** The hour hand, pointing up from the centre: a dauphine, a ridge down its middle, a short counterweight. */
     private fun dauphine(half: Int): Path = Path().apply {
-        // half: -1 the left facet, 1 the right; 0 the whole.
         val tip = -90f; val wide = -12f; val w = 3.1f; val tail = 16f; val tw = 2f
         when (half) {
             0 -> { moveTo(0f, tip); lineTo(w, wide); lineTo(tw, tail - 2); lineTo(0f, tail); lineTo(-tw, tail - 2); lineTo(-w, wide); close() }
@@ -254,73 +452,63 @@ object Face {
     }
 
     private var handShadow: Bitmap? = null
-    private const val HS = 4 // pixels to a unit in the baked shadow
+    private const val HS = 4
 
     private fun handShadow(): Bitmap = handShadow ?: run {
         val w = 16 * HS; val h = 116 * HS
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(b); cv.scale(HS.toFloat(), HS.toFloat()); cv.translate(8f, 98f)
-        cv.drawPath(dauphine(0), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() })
-        cv.drawCircle(0f, 0f, 4.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() })
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
+        cv.drawPath(dauphine(0), p); cv.drawCircle(0f, 0f, 4.6f, p)
         blur(b, 5)
         b
     }.also { handShadow = it }
 
-    private val hp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
     /**
-     * The hand at [deg] (screen degrees clockwise from up), its shadow a millimetre below on the dial,
-     * falling away from the light at [lightDeg] (counterclockwise from the right, the aperture's way).
+     * The hand at [deg] (clockwise from up), a millimetre above the plate: its shadow falls away
+     * from the light at [lx], [ly] and down from the room's; its two facets lit as they face it.
      */
-    fun hand(cv: Canvas, deg: Float, lightDeg: Double, col: Colors) {
-        val la = Math.toRadians(lightDeg)
-        val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
-        // The shadow: away from the light, and a little down (the room's light, from above).
-        val ox = -lx * 1.5f; val oy = -ly * 1.5f + 1.1f
+    fun hand(cv: Canvas, deg: Float, lx: Float, ly: Float, col: Colors) {
+        val ox = -lx * 1.2f - LX * 1.6f; val oy = -ly * 1.2f - LY * 1.6f
         cv.save(); cv.translate(ox, oy); cv.rotate(deg)
-        hp.alpha = if (col.dark) 190 else 95
+        hp.alpha = if (col.dark) 200 else 105
         cv.drawBitmap(handShadow(), null, RectF(-8f, -98f, 8f, 18f), hp)
         cv.restore()
         hp.alpha = 255
         cv.save(); cv.rotate(deg)
-        // Two facets: the one turned toward the light bright, the other in shade.
         val r = Math.toRadians(deg.toDouble())
         val rightX = cos(r).toFloat(); val rightY = sin(r).toFloat()
-        val l = (rightX * lx + rightY * ly) * .5f + .5f
+        val l = (rightX * (lx + LX) + rightY * (ly + LY)) * .35f + .5f
         hp.style = Paint.Style.FILL
-        hp.color = Ui.blend(col.handShade, col.handLit, l); cv.drawPath(dauphine(1), hp)
-        hp.color = Ui.blend(col.handShade, col.handLit, 1 - l); cv.drawPath(dauphine(-1), hp)
+        // Each facet a little brighter toward the tip, where it rises to meet the light.
+        for ((side, f) in listOf(1 to l, -1 to 1 - l)) {
+            val c0 = Ui.blend(col.handShade, col.handLit, f.coerceIn(0f, 1f))
+            hp.shader = LinearGradient(0f, 16f, 0f, -90f, intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .15f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .12f)),
+                null, Shader.TileMode.CLAMP)
+            cv.drawPath(dauphine(side), hp)
+        }
+        hp.shader = null
+        hp.style = Paint.Style.STROKE; hp.strokeWidth = .25f; hp.color = Ui.alpha(0xFFFFFFFF.toInt(), .5f)
+        cv.drawLine(0f, -89f, 0f, 14f, hp); hp.style = Paint.Style.FILL
         cv.restore()
-        // The cap: polished, a highlight toward the light.
-        hp.shader = RadialGradient(lx * 1.4f, ly * 1.4f, 5f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
+        // The cap: domed and polished, a highlight toward the light.
+        hp.shader = RadialGradient((lx + LX) * 1.3f, (ly + LY) * 1.3f, 5f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, 4.6f, hp); hp.shader = null
-        hp.color = col.accent; cv.drawCircle(0f, 0f, 1.5f, hp)
+        hp.color = Ui.blend(col.handShade, 0xFF000000.toInt(), .3f); cv.drawCircle(0f, 0f, 1.3f, hp)
     }
 
-    /** A subdial's hand: a fine baton from its centre, with its own small shadow. */
+    /** A counter's hand: a fine baton over the cup's floor, its shadow falling further the deeper the floor is. */
     fun subHand(cv: Canvas, cx: Float, cy: Float, a: Double, len: Float, w: Float, col: Colors) {
-        hp.style = Paint.Style.STROKE; hp.strokeCap = Paint.Cap.ROUND; hp.strokeWidth = w
+        hp.style = Paint.Style.STROKE; hp.strokeCap = Paint.Cap.ROUND; hp.strokeWidth = w * 1.4f
         hp.color = Ui.alpha(0xFF000000.toInt(), if (col.dark) .45f else .22f)
-        cv.drawLine(cx + .5f, cy + .8f, cx + .5f + x(a, len), cy + .8f + y(a, len), hp)
-        hp.color = col.handShade
+        val ox = -LX * 1.6f; val oy = -LY * 1.6f
+        cv.drawLine(cx + ox, cy + oy, cx + ox + x(a, len), cy + oy + y(a, len), hp)
+        hp.strokeWidth = w; hp.color = col.handShade
         cv.drawLine(cx, cy, cx + x(a, len), cy + y(a, len), hp)
         hp.style = Paint.Style.FILL
-        hp.color = col.handShade; cv.drawCircle(cx, cy, w * 1.3f, hp)
+        hp.shader = RadialGradient(cx + LX * .6f, cy + LY * .6f, w * 2f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
+        cv.drawCircle(cx, cy, w * 1.5f, hp); hp.shader = null
     }
 
-    /** The light of the hour on the guilloché: a faint bow tie of sheen along the light, and its colour over the face. */
-    fun sheen(cv: Canvas, light: Sky.Light, col: Colors) {
-        val la = (-light.dirDeg).toFloat()
-        val on = Ui.alpha(light.color, (if (col.dark) .13f else .2f) * light.strength); val off = 0
-        cv.save()
-        cv.clipPath(Path().apply { addCircle(0f, 0f, GUILLOCHE, Path.Direction.CW) })
-        hp.shader = SweepGradient(0f, 0f, intArrayOf(on, off, off, on, off, off, on), floatArrayOf(0f, .12f, .38f, .5f, .62f, .88f, 1f))
-            .apply { setLocalMatrix(android.graphics.Matrix().apply { setRotate(la) }) }
-        cv.drawCircle(0f, 0f, GUILLOCHE, hp)
-        cv.restore()
-        // The sky's colour, barely, over the whole face from the aperture.
-        hp.shader = RadialGradient(0f, AP_CY - 10, 150f, intArrayOf(Ui.alpha(light.color, .07f * light.strength), 0), null, Shader.TileMode.CLAMP)
-        cv.drawCircle(0f, 0f, R, hp)
-        hp.shader = null
-    }
+    @Suppress("unused") private val keep = sqrt(exp(0f))
 }

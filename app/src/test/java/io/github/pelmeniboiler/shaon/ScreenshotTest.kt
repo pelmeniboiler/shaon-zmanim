@@ -116,6 +116,28 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun twilightNight() = sheet("twilight-night",
         listOf(listOf("2026-12-10T10:00:00Z", "2026-12-10T14:30:00Z", "2026-12-10T15:00:00Z", "2026-12-24T20:00:00Z").map { java.time.Instant.parse(it).toEpochMilli() }))
 
+    /** The day's scenes in Jerusalem's window: Shabbat, Chanukah's nights, the year's festivals. */
+    private fun scenes(): List<List<Long>> {
+        val zone = java.time.ZoneId.of("Asia/Jerusalem")
+        fun first(p: (Day) -> Boolean): java.time.LocalDate {
+            var d = java.time.LocalDate.of(2026, 12, 1)
+            while (!p(Day(d, true, true))) d = d.plusDays(1)
+            return d
+        }
+        fun at(d: java.time.LocalDate, h: Int, m: Int = 0) = d.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+        val ch1 = first { it.chanukah == 1 }
+        return listOf(
+            listOf(at(java.time.LocalDate.of(2026, 12, 11), 16, 20), at(java.time.LocalDate.of(2026, 12, 11), 19, 30),
+                at(ch1.minusDays(1), 17, 30), at(ch1.plusDays(2), 18, 0), at(ch1.plusDays(6), 19, 0)),
+            listOf(at(ch1.plusDays(3), 12, 0), at(first { it.m == Heb.SHEVAT && it.d == 15 }, 11, 0),
+                at(first { it.m == Heb.NISAN && it.d == 15 }.minusDays(1), 21, 0), at(first { it.omer == 33 }.minusDays(1), 22, 0),
+                at(first { it.m == Heb.SIVAN && it.d == 6 }, 10, 0)),
+            listOf(at(first { it.roshHashana }, 10, 0), at(first { it.m == Heb.TISHREI && it.d == 16 }, 12, 0),
+                at(first { it.m == Heb.TISHREI && it.d == 16 }, 21, 0), at(first { it.m == Heb.NISAN && it.d == 18 }, 13, 0)))
+    }
+    @Test fun scenesSheet() = sheet("scenes", scenes())
+    @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun scenesNight() = sheet("scenes-night", scenes())
+
     private fun sheet(name: String, rows: List<List<Long>>) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val size = 420
@@ -124,7 +146,7 @@ class ScreenshotTest {
         cv.drawColor(Ui.pal(app).pageTop)
         for ((j, row) in rows.withIndex()) for ((k, t) in row.withIndex()) {
             val d = DialView(app)
-            d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon)
+            d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
             d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
             d.layout(0, 0, size, size)
             cv.save(); cv.translate((k * size).toFloat(), (j * size).toFloat()); d.draw(cv); cv.restore()
@@ -143,7 +165,7 @@ class ScreenshotTest {
         for ((k, iso) in times.withIndex()) {
             val t = java.time.Instant.parse(iso).toEpochMilli()
             val d = DialView(app)
-            d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon)
+            d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
             d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
             d.layout(0, 0, size, size)
             cv.save(); cv.translate((k * size).toFloat(), 0f)
