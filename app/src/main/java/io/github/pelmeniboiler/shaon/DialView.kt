@@ -194,7 +194,7 @@ class DialView(c: Context) : View(c) {
         cv.save()
         cv.clipPath(Path().apply { moveTo(-r, cy); arcTo(RectF(-r, cy - r, r, cy + r), 180f, 180f); close() })
         Sky.draw(cv, cy, r, sun, Lunisolar.moon(sun), phase, ms)
-        Scene.draw(cv, k.scene, cy, r, night, ms)
+        Scene.draw(cv, k.scene, cy, r, sun, phase, ms)
         cv.restore()
         // The wheels, under the plate.
         if (k.day != null) {
@@ -226,6 +226,7 @@ class DialView(c: Context) : View(c) {
             Face.subHand(cv, rx, ry, ang(n.regaim / 76 * 12), 16.5f, 1f, col)
             Face.hand(cv, (-n.hourF * 30).toFloat(), lx, ly, col)
         }
+        Face.crystal(cv, lit, col)
         cv.restore()
     }
 

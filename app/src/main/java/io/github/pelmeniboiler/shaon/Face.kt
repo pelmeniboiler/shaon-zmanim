@@ -134,11 +134,11 @@ object Face {
 
         val pix = IntArray(px * px); val rays = IntArray(px * px); val rings = IntArray(px * px)
         val tau = (2 * PI).toFloat()
-        for (yy in 0 until px) for (xx in 0 until px) {
-            val x = (xx + .5f) / k - 110; val y = (yy + .5f) / k - 110
+        val o = IntArray(3)
+        // One sample of the plate at (x, y): its colour, and its crests for the glints (o[1] rays, o[2] rings).
+        fun sample(x: Float, y: Float, xx: Int, yy: Int) {
             val rho = sqrt(x * x + y * y)
-            if (rho > R) continue
-            val i = yy * px + xx
+            if (rho > R) return
             val rx = if (rho > 0) x / rho else 0f; val ry = if (rho > 0) y / rho else 0f
             val grain = (Sky.hash(xx, yy, 77) - .5f) * (if (col.dark) .02f else .035f)
 
@@ -159,9 +159,9 @@ object Face {
                 // The rim: a sharp edge, its inside chamfer catching the light where it faces it.
                 if (d > SUB_R - .7f) b = 1.1f + .45f * (ux * LX + uy * LY)
                 b *= .97f + .05f * az
-                pix[i] = shade(if (col.dark) Ui.blend(col.base, 0xFF000000.toInt(), .18f) else Ui.blend(col.base, 0xFF000000.toInt(), .03f), b + grain)
-                rings[i] = (((az * az * az) * 160 * smooth(2f, 5f, d)).toInt() shl 24) or 0xFFFFFF
-                continue
+                o[0] = shade(if (col.dark) Ui.blend(col.base, 0xFF000000.toInt(), .18f) else Ui.blend(col.base, 0xFF000000.toInt(), .03f), b + grain)
+                o[2] = (((az * az * az) * 160 * smooth(2f, 5f, d)).toInt() shl 24) or 0xFFFFFF
+                return
             }
 
             val s = sdHoles(x, y)
@@ -169,16 +169,16 @@ object Face {
                 // Beneath an opening: the plate above, toward the light, shades what is under it.
                 val toward = sdHoles(x + LX * 1.7f, y + LY * 1.7f)
                 val a = .42f * smooth(-.7f, .9f, toward) + .22f * exp(s / .7f)
-                pix[i] = ((255 * a.coerceIn(0f, .85f)).toInt() shl 24)
-                continue
+                o[0] = ((255 * a.coerceIn(0f, .85f)).toInt() shl 24)
+                return
             }
             if (s < .9f) {
                 // The chamfer: polished metal sloping down into the opening.
                 val e = .2f
                 val gx = (sdHoles(x + e, y) - sdHoles(x - e, y)) / (2 * e); val gy = (sdHoles(x, y + e) - sdHoles(x, y - e)) / (2 * e)
                 val lit = -(-gx * LX - gy * LY)
-                pix[i] = shade(col.metal, .78f + .42f * lit)
-                continue
+                o[0] = shade(col.metal, .78f + .42f * lit)
+                return
             }
             val reserve = s < 2.6f
             var crest: Float
@@ -190,7 +190,7 @@ object Face {
                     crest = .5f + .5f * cos(tau * rho / per)
                     val dr = -.5f * sin(tau * rho / per) * tau / per * .14f
                     gx = rx * dr; gy = ry * dr; amt = .5f
-                    rings[i] = ((crest * crest * crest * crest * 255).toInt() shl 24) or 0xFFFFFF
+                    o[2] = ((crest * crest * crest * crest * 255).toInt() shl 24) or 0xFFFFFF
                 }
                 rho > LETTERS -> { gx = -rx * 1.6f; gy = -ry * 1.6f; amt = .7f; crest = .2f }
                 rho > GUILLOCHE + 1.2f || reserve -> { amt = 0f; crest = .65f }
@@ -207,7 +207,7 @@ object Face {
                     val dTh = sl * n / max(rho, 1f)
                     gx = rx * dRho - ry * dTh; gy = ry * dRho + rx * dTh
                     amt = .3f
-                    val c4 = crest * crest; rays[i] = ((c4 * c4 * 255 * fade).toInt() shl 24) or 0xFFFFFF
+                    val c4 = crest * crest; o[1] = ((c4 * c4 * 255 * fade).toInt() shl 24) or 0xFFFFFF
                 }
             }
             val lit = -gx * LX - gy * LY
@@ -215,7 +215,24 @@ object Face {
             val base = if (!col.dark) shade(col.base, .955f + .07f * crest)
             else Ui.blend(shade(col.base, .62f), Ui.blend(col.base, col.metal, .2f), crest * .85f)
             // A slight warmth toward the middle, as opaline and lacquer both hold the light.
-            pix[i] = shade(base, (b + grain) * (1 + .035f * (1 - rho / R)))
+            o[0] = shade(base, (b + grain) * (1 + .035f * (1 - rho / R)))
+        }
+        // Each pixel the average of four samples (premultiplied), so the fine grooves do not alias into moiré.
+        val off = floatArrayOf(.25f, .75f)
+        for (yy in 0 until px) for (xx in 0 until px) {
+            var a = 0f; var r = 0f; var g = 0f; var bl = 0f; var ra = 0; var ri = 0
+            for (sy in off) for (sx in off) {
+                o[0] = 0; o[1] = 0; o[2] = 0
+                sample((xx + sx) / k - 110, (yy + sy) / k - 110, xx, yy)
+                val c = o[0]; val ca = (c ushr 24) / 255f
+                a += ca; r += ca * ((c shr 16) and 255); g += ca * ((c shr 8) and 255); bl += ca * (c and 255)
+                ra += o[1] ushr 24; ri += o[2] ushr 24
+            }
+            if (a <= 0f) continue
+            val i = yy * px + xx
+            pix[i] = ((a / 4 * 255).toInt().coerceIn(0, 255) shl 24) or ((r / a).toInt().coerceIn(0, 255) shl 16) or
+                ((g / a).toInt().coerceIn(0, 255) shl 8) or (bl / a).toInt().coerceIn(0, 255)
+            rays[i] = ((ra / 4) shl 24) or 0xFFFFFF; rings[i] = ((ri / 4) shl 24) or 0xFFFFFF
         }
         val plate = Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888)
         cv.drawBitmap(plate, null, RectF(-110f, -110f, 110f, 110f), Paint(Paint.FILTER_BITMAP_FLAG))
@@ -387,6 +404,38 @@ object Face {
         hp.shader = RadialGradient(0f, AP_CY, 150f, intArrayOf(Ui.alpha(light.color, .08f * light.strength), 0), null, Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, R, hp)
         hp.shader = null
+    }
+
+    /**
+     * The crystal over it all, a shallow sapphire dome: it darkens toward its edge, where it bends
+     * the light; it reflects the room as a soft, broad window of light on the side toward the light
+     * (an anti-reflective coating keeps it faint and a little blue); and the light that enters on
+     * that side leaves bright at the edge across from it.
+     */
+    fun crystal(cv: Canvas, light: Sky.Light, col: Colors) {
+        val clip = Path().apply { addCircle(0f, 0f, R, Path.Direction.CW) }
+        cv.save(); cv.clipPath(clip)
+        hp.style = Paint.Style.FILL
+        hp.shader = RadialGradient(0f, 0f, R, intArrayOf(0, 0, Ui.alpha(0xFF000000.toInt(), if (col.dark) .28f else .14f)), floatArrayOf(0f, .82f, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(0f, 0f, R, hp)
+        // The room's window, reflected: an ellipse off toward the light, its edge soft.
+        val wx = LX * 70; val wy = LY * 70
+        cv.save(); cv.rotate(Math.toDegrees(atan2(LY.toDouble(), LX.toDouble())).toFloat() + 90f, wx, wy)
+        hp.shader = RadialGradient(wx, wy + 30f, 95f, intArrayOf(Ui.alpha(0xFFEFF4FF.toInt(), if (col.dark) .09f else .13f), Ui.alpha(0xFFDCE6FF.toInt(), .05f), 0),
+            floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+        cv.scale(1f, .42f, wx, wy); cv.drawCircle(wx, wy + 30f, 95f, hp)
+        cv.restore()
+        hp.shader = null
+        // The edge: a dark line where the crystal meets the bezel, and the caustic across from the light.
+        hp.style = Paint.Style.STROKE
+        hp.strokeWidth = 1.2f; hp.color = Ui.alpha(0xFF000000.toInt(), if (col.dark) .5f else .25f); cv.drawCircle(0f, 0f, R - .5f, hp)
+        val deg = Math.toDegrees(atan2(-LY.toDouble(), -LX.toDouble())).toFloat()
+        hp.strokeWidth = 1.6f
+        hp.shader = SweepGradient(0f, 0f, intArrayOf(0, Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .3f), .55f), 0), floatArrayOf(.0f, .06f, .12f))
+            .apply { setLocalMatrix(Matrix().apply { setRotate(deg - 21.6f) }) }
+        cv.drawCircle(0f, 0f, R - 2.2f, hp)
+        hp.shader = null; hp.style = Paint.Style.FILL
+        cv.restore()
     }
 
     // The wheels and drums under the windows.
