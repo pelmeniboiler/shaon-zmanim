@@ -41,9 +41,16 @@ class MainActivity : Activity() {
     private lateinit var foot: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
-        // E-ink first: no animation. The readouts are redrawn every 20 seconds, as the site's are in e-ink.
+        // Everything is redrawn every 20 seconds; the hand and the readouts, as on the site: every frame
+        // in colour, and only with the rest when Android's "Remove animations" is on (e-ink readers, too).
         override fun run() { render(); handler.postDelayed(this, 20_000) }
     }
+    private var running = false
+    private val frame = object : Runnable {
+        override fun run() { if (!running) return; live(); dial.postOnAnimation(this) }
+    }
+    private fun still() = android.provider.Settings.Global.getFloat(contentResolver,
+        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -129,9 +136,11 @@ class MainActivity : Activity() {
         if (!::dial.isInitialized) return
         Scheduler.run(this)
         handler.post(tick)
+        running = !still()
+        if (running) dial.postOnAnimation(frame)
     }
 
-    override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
+    override fun onPause() { super.onPause(); handler.removeCallbacks(tick); running = false }
 
     private fun open(i: Intent) { startActivity(i); Ui.noTransition(this) }
 
@@ -142,11 +151,27 @@ class MainActivity : Activity() {
 
     private fun place() = Place.load(this)
 
+    /** The hand and the hour, its chalakim and regaim. */
+    private fun live(place: Place = place(), t: Long = System.currentTimeMillis()): Zmanim.Now? {
+        val n = Zmanim.now(t, place.lat, place.lon)
+        dial.now = n; dial.t = t; dial.invalidate()
+        if (n == null) {
+            hour.text = getString(R.string.polar); parts.text = ""
+        } else {
+            hour.text = n.letter + "׳"
+            parts.text = SpannableStringBuilder().apply {
+                bold(this, getString(R.string.chalakim_label), String.format(java.util.Locale.ROOT, "%04d", n.chalakim.toInt()))
+                append("   ")
+                bold(this, getString(R.string.regaim_label), String.format(java.util.Locale.ROOT, "%02d", n.regaim.toInt()))
+            }
+        }
+        return n
+    }
+
     private fun render() {
         val place = place()
         val t = System.currentTimeMillis()
-        val n = Zmanim.now(t, place.lat, place.lon)
-        dial.now = n; dial.t = t; dial.invalidate()
+        val n = live(place, t)
         val he = Lang.hebrew()
         val cal = HebrewDate(place)
         val torah = cal.torahDay(t)
@@ -155,14 +180,8 @@ class MainActivity : Activity() {
         where.text = Ui.sym(this, "📍 " + getString(if (place.here) R.string.my_location else R.string.jerusalem))
         val fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of(place.tz))
         if (n == null) {
-            hour.text = getString(R.string.polar); parts.text = ""; sun.text = ""
+            sun.text = ""
         } else {
-            hour.text = n.letter + "׳"
-            parts.text = SpannableStringBuilder().apply {
-                bold(this, getString(R.string.chalakim_label), String.format(java.util.Locale.ROOT, "%04d", n.chalakim.toInt()))
-                append("   ")
-                bold(this, getString(R.string.regaim_label), String.format(java.util.Locale.ROOT, "%02d", n.regaim.toInt()))
-            }
             sun.text = Ui.sym(this, "🌅 " + fmt.format(Instant.ofEpochMilli(n.period.sun.sunrise)) +
                 "     🌇 " + fmt.format(Instant.ofEpochMilli(n.period.sun.sunset)))
         }
