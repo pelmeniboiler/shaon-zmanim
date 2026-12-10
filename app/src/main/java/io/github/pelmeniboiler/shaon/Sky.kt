@@ -61,17 +61,19 @@ object Sky {
         val mx = (cos(ma) * track).toFloat(); val my = cy - (sin(ma) * track).toFloat()
         // How low the sun is (1 at the horizon, 0 from 25° up), for the warm light of its rising and setting.
         val alt = sin(sa)
-        val low = (1 - (alt / sin(Math.toRadians(25.0))).coerceIn(0.0, 1.0)).toFloat().let { if (alt < -0.3) 0f else it }
+        val low = (1 - (alt / sin(Math.toRadians(25.0))).coerceIn(0.0, 1.0)).toFloat()
+        // Below the horizon, the day half still showing is twilight: warm at first, then fading into the night.
+        val dusk = smooth(0f, .6f, (-alt).toFloat()) * .85f
         val t = ms / 1000.0
         val box = RectF(-r, cy - r, r, cy + 1)
 
         // Day.
-        fill.shader = LinearGradient(0f, cy - r, 0f, cy, Ui.blend(ZENITH, DUSK_ZENITH, low * .6f),
-            Ui.blend(HORIZON, DUSK, low * .85f), Shader.TileMode.CLAMP)
+        fill.shader = LinearGradient(0f, cy - r, 0f, cy, Ui.blend(Ui.blend(ZENITH, DUSK_ZENITH, low * .6f), NIGHT_TOP, dusk),
+            Ui.blend(Ui.blend(HORIZON, DUSK, low * .85f), NIGHT_LOW, dusk * .8f), Shader.TileMode.CLAMP)
         cv.drawRect(box, fill)
         sun(cv, sx, sy, low, t)
-        cloudLayer(cv, 1, cy, r, t, 1.1, .55f, low)
-        cloudLayer(cv, 0, cy, r, t, 2.0, .9f, low)
+        cloudLayer(cv, 1, cy, r, t, 1.1, .55f * (1 - dusk), low)
+        cloudLayer(cv, 0, cy, r, t, 2.0, .9f * (1 - dusk), low)
 
         // Night, over the half-turn centred on the moon, fading into the day across a narrow band.
         val illum = ((1 - cos(phase * 2 * PI)) / 2).toFloat()
@@ -97,7 +99,7 @@ object Sky {
         moon(cv, mx, my, phase, illum)
         // The terminator: keep the night only on its own side of the line through the horizon's centre.
         val nx = cos(ma).toFloat(); val ny = -sin(ma).toFloat()
-        mask.shader = LinearGradient(-nx * 3f, cy - ny * 3f, nx * 3f, cy + ny * 3f, 0, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
+        mask.shader = LinearGradient(-nx * 7f, cy - ny * 7f, nx * 7f, cy + ny * 7f, 0, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
         cv.drawRect(box, mask)
         cv.restore()
         fill.shader = null
