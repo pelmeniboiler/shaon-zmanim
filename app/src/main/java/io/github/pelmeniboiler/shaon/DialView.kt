@@ -17,7 +17,8 @@ import kotlin.math.sin
  * the sun or the moon, an aperture: a lunisolar wheel. A 24-hour wheel turns behind a dome with
  * the sun on it, rising at the right of the horizon at netz and setting at the left at shkia, each
  * half of the turn twelve sha'ot zmaniyot (a watch's wheel would turn evenly: this one can follow
- * the day); on it a lunar wheel holds the moon, drawn at its phase, a phase's turn behind the sun,
+ * the day); within it, on a track of its own (as a lunisolar watch has it, so the two never cover
+ * each other), a lunar wheel holds the moon, drawn at its phase, a phase's turn behind the sun,
  * so it rises with the sun at the molad and opposite it at the full moon. Redrawn, never animated.
  */
 class DialView(c: Context) : View(c) {
@@ -113,10 +114,11 @@ class DialView(c: Context) : View(c) {
         val sun = Lunisolar.sun(n)
         val phase = Zmanim.moonPhase(t)
         val moon = Lunisolar.moon(sun, phase)
-        val wheel = 19.0
+        // Two tracks: the sun on the outer, the moon on the inner; at the molad one stands under the other.
+        val outer = 21.5; val inner = 8.5
         cv.save(); cv.clipPath(window)
-        body(cv, sun, wheel, cy) { sunDisc(cv) }
-        body(cv, moon, wheel, cy) { moonDisc(cv, phase, 6.5f) }
+        body(cv, sun, outer, cy) { sunDisc(cv) }
+        body(cv, moon, inner, cy) { moonDisc(cv, phase, 5.5f) }
         cv.restore()
         stroke.color = ink; stroke.strokeWidth = 1.5f
         cv.drawArc(dome, 180f, 180f, false, stroke)
@@ -130,10 +132,10 @@ class DialView(c: Context) : View(c) {
 
     /** .dn-sun, three quarters of the site's size: a disc and eight rays. */
     private fun sunDisc(cv: Canvas) {
-        fill.color = ink; cv.drawCircle(0f, 0f, 4.1f, fill)
+        fill.color = ink; cv.drawCircle(0f, 0f, 3.7f, fill)
         for (i in 0 until 8) {
             val a = i * Math.PI / 4
-            line(cv, x(a, 6.0), y(a, 6.0), x(a, 8.3), y(a, 8.3), 1.1f, ink)
+            line(cv, x(a, 5.3), y(a, 5.3), x(a, 7.3), y(a, 7.3), 1.1f, ink)
         }
     }
 

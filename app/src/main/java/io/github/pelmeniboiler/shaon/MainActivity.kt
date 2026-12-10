@@ -209,7 +209,7 @@ class MainActivity : Activity() {
                 setOnClickListener { open(Intent(context, SiddurActivity::class.java).putExtra("service", tf.service.name)) }
             }
             val label = Ui.column(this)
-            label.addView(Ui.text(this, (if (cur) "‣ " else "") + getString(tf.title) +
+            label.addView(Ui.text(this, getString(tf.title) +
                 (if (cur) "  ·  " + getString(R.string.now_mark) else ""), 20f, bold = cur))
             label.addView(Ui.text(this, getString(tf.window), 14f))
             r.addView(label, Ui.weight())

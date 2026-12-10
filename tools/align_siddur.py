@@ -105,8 +105,9 @@ Answer with JSON only: {"segments": [{"id": "<segment id>", "chunks": [[h, e], .
 """
 
 lock = threading.Lock()
+# The lite models answered too often in lockstep (word i with word i): not used, and their answers not kept.
 MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview',
-          'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+          'gemini-flash-latest']
 
 
 def block(sid, he, en):
@@ -148,8 +149,8 @@ def fix(chunks, he, en):
     hs, es = [0], [0]
     ho, eo = depth_after(he), depth_after(en)
     for c in chunks[1:]:
-        if not (isinstance(c, list) and len(c) == 2): continue
-        h, e = int(c[0]), int(c[1])
+        try: h, e = int(c[0]), int(c[1])
+        except (TypeError, ValueError, IndexError, KeyError): continue
         if not (hs[-1] < h < len(he) and es[-1] < e < len(en)): continue
         if ho[h - 1] or eo[e - 1]: continue  # a break inside ( ) or [ ]
         hs.append(h); es.append(e)
@@ -163,6 +164,50 @@ def pairs(he, en, chunks):
     assert [plain(w) for w in he] == [plain(w) for a, b in hr for w in he[a:b]]
     assert [plain(w) for w in en] == [plain(w) for c, d in er for w in en[c:d]]
     return out
+
+
+# Words whose translation is nearly always the same: a chunk holding one should hold the other.
+POINTS = re.compile('[' + chr(0x0591) + '-' + chr(0x05C7) + ']')
+ANCHORS = [  # (Hebrew, unpointed, without prefixes; English, lowercase stem)
+    (chr(0x05D9) * 2, 'adonoy'), ('ישראל', 'israel'), ('מלך', 'king'), ('ברוך', 'bless'), ('אבינו', 'father'),
+    ('ירושלים', 'jerusalem'), ('שמים', 'heaven'), ('ארץ', 'earth'), ('עולם', 'ever'), ('שלום', 'peace'),
+    ('רחמים', 'merc'), ('תורה', 'torah'), ('לב', 'heart'), ('קדוש', 'holy'), ('אמן', 'amen'), ('יום', 'day'),
+]
+PREFIX = re.compile('^[ובלכמשה]{0,3}')
+
+
+def anchor_ok(he, en, hr, er):
+    """How many anchored words land in a chunk with their English (or the chunk beside it), of how many."""
+    hit = tot = 0
+    eng = [' '.join(plain(w) for w in en[c:d]).lower() for c, d in er]
+    for k, (a, b) in enumerate(hr):
+        for w in he[a:b]:
+            word = POINTS.sub('', plain(w)).strip(':,.;־')
+            for heb, eng_stem in ANCHORS:
+                if word == heb or PREFIX.sub('', word) == heb or (heb == ANCHORS[0][0] and word.endswith(heb)):
+                    if not any(eng_stem in e for e in eng): continue  # the translation chose another word
+                    tot += 1
+                    if any(eng_stem in eng[j] for j in (k - 1, k, k + 1) if 0 <= j < len(eng)): hit += 1
+    return hit, tot
+
+
+def plausible(he, en, chunks):
+    """Whether an answer is worth keeping: not a lockstep of word i with word i, and its anchors in place."""
+    hr, er = fix(chunks, he, en)
+    if not isinstance(chunks, list): return False
+    if len(hr) < 2: return True  # one pair: the segment whole, as without the interlinear
+    lock = sum(1 for (a, _), (c, _) in zip(hr, er) if a == c) / len(hr)
+    ratio = len(en) / max(1, len(he))
+    if len(hr) > 4 and ((lock > 0.6 and not 0.85 <= ratio <= 1.2) or (lock > 0.85 and len(hr) > 8)): return False
+    # A run of word i paired with word i, one word each, where the English is longer: the model gave up.
+    run = best = 0
+    for (a, b), (c, d) in zip(hr, er):
+        run = run + 1 if a == c and b - a == 1 and d - c == 1 else 0
+        best = max(best, run)
+    if best >= 4 and ratio > 1.3: return False
+    if hr[-1][1] - hr[-1][0] <= 1 and er[-1][1] - er[-1][0] > 6 * max(1, ratio): return False  # all left to the end
+    hit, tot = anchor_ok(he, en, hr, er)
+    return tot < 3 or hit / tot >= 0.8
 
 
 def wanted(h, e):
@@ -195,6 +240,12 @@ def main():
                     jobs.append((f, s, i, h, strip_footnotes(e)))
     if a.limit: jobs = jobs[:a.limit]
     key = lambda j: f'{j[3]}\x00{j[4]}'
+    # Kept: answers from the full models (a list alone is from before the model was recorded), that pass the check.
+    bad = [key(j) for j in jobs if key(j) in cache and (not isinstance(cache[key(j)], dict) or
+           cache[key(j)]['m'] not in MODELS or not plausible(words(j[3]), words(j[4]), cache[key(j)]['c']))]
+    bad = set(bad)
+    for k in bad: del cache[k]
+    if bad: print(f'{len(bad)} cached answers failed the check: asked again', file=sys.stderr)
     todo = list({key(j): j for j in jobs if key(j) not in cache}.values())
     # Batches of about 1500 words, a section's segments together.
     batches, cur, size = [], [], 0
@@ -205,6 +256,7 @@ def main():
     if cur: batches.append(cur)
     print(f'{len(jobs)} segments, {len(todo)} to ask, in {len(batches)} requests', file=sys.stderr)
     queue = list(batches)
+    retry = {}
 
     def worker(model):
         while True:
@@ -225,8 +277,9 @@ def main():
                 ok = 0
                 for k, j in enumerate(b):
                     ch = got.get(str(k))
-                    if isinstance(ch, list) and ch: cache[key(j)] = ch; ok += 1
-                    else: queue.append([j])
+                    if isinstance(ch, list) and ch and plausible(words(j[3]), words(j[4]), ch):
+                        cache[key(j)] = {'m': model, 'c': ch}; ok += 1
+                    else: retry[key(j)] = retry.get(key(j), 0) + 1; queue.append([j]) if retry[key(j)] < 3 else None
                 json.dump(cache, open(CACHE, 'w'), ensure_ascii=False)
                 print(f'  {model}: {ok}/{len(b)}; {len(cache)} cached, {len(queue)} requests left', file=sys.stderr)
             time.sleep(13)
@@ -243,7 +296,8 @@ def main():
         for (ff, s, i, h, e) in jobs:
             if ff != f: continue
             ch = cache.get(f'{h}\x00{e}')
-            if ch is None: continue
+            if not isinstance(ch, dict): continue
+            ch = ch['c']
             p = pairs(words(h), words(e), ch)
             if len(p) > 1: s['il'][i] = p; n += 1
         for s in d['sections']:
