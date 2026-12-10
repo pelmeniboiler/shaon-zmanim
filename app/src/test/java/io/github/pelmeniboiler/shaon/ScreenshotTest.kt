@@ -27,7 +27,7 @@ class ScreenshotTest {
     private fun root(a: android.app.Activity) = a.window.decorView
 
     @Test fun main() = shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main")
-    @Test @Config(qualifiers = "w411dp-h1600dp-xxhdpi-night") fun mainNight() =
+    @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun mainNight() =
         shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-night")
     @Test @Config(qualifiers = "iw-w411dp-h1600dp-xxhdpi") fun mainHebrew() =
         shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-he")

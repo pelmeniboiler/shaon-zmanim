@@ -28,10 +28,12 @@ class CalendarTest {
     }
 
     @Test fun shabbatMevarchimFindsTheComingMonth() {
-        // Rosh Chodesh Tevet 5787: Wednesday–Thursday 9–10 December 2026; Mevarchim was Shabbat 5 December.
-        val first = HebrewDate(jlm).mevarchim(LocalDate.of(2026, 12, 5))
-        assertEquals(LocalDate.of(2026, 12, 10), first)
+        // Rosh Chodesh Tevet 5787: 30 Kislev and 1 Tevet, 10–11 December 2026; Mevarchim was Shabbat 5 December.
+        assertEquals(LocalDate.of(2026, 12, 11), HebrewDate(jlm).mevarchim(LocalDate.of(2026, 12, 5)))
         assertNull(HebrewDate(jlm).mevarchim(LocalDate.of(2026, 12, 12)))
+        // Rosh Chodesh Shevat is itself Shabbat, 9 January 2027: it was blessed the Shabbat before.
+        assertEquals(LocalDate.of(2027, 1, 9), HebrewDate(jlm).mevarchim(LocalDate.of(2027, 1, 2)))
+        assertNull(HebrewDate(jlm).mevarchim(LocalDate.of(2027, 1, 9)))
         // Not before Tishrei: Shabbat 4 September 2027 is in Elul.
         assertNull(HebrewDate(jlm).mevarchim(LocalDate.of(2027, 9, 4)))
     }
