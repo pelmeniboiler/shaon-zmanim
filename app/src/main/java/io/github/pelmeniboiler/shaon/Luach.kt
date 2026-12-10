@@ -170,3 +170,78 @@ class Day(val date: LocalDate, val israel: Boolean, val jerusalem: Boolean = fal
     /** Megillah tonight and this morning. */
     val megillah = purim
 }
+
+/**
+ * The weekly parsha, in or out of Israel (Irv Bromberg's rules, as pyluach sets them out): each
+ * Shabbat of a year in order, skipping those that are Yom Tov or Chol HaMoed, doubling where the
+ * year is short. CI checks it against pyluach, Shabbat by Shabbat, 5760–5860.
+ */
+object Parsha {
+    val HE = listOf(
+        "בראשית", "נח", "לך לך", "וירא", "חיי שרה", "תולדות", "ויצא", "וישלח", "וישב", "מקץ", "ויגש", "ויחי",
+        "שמות", "וארא", "בא", "בשלח", "יתרו", "משפטים", "תרומה", "תצוה", "כי תשא", "ויקהל", "פקודי",
+        "ויקרא", "צו", "שמיני", "תזריע", "מצורע", "אחרי מות", "קדושים", "אמור", "בהר", "בחוקותי",
+        "במדבר", "נשא", "בהעלותך", "שלח", "קרח", "חקת", "בלק", "פינחס", "מטות", "מסעי",
+        "דברים", "ואתחנן", "עקב", "ראה", "שופטים", "כי תצא", "כי תבוא", "נצבים", "וילך", "האזינו", "וזאת הברכה")
+    val EN = listOf(
+        "Bereshit", "Noach", "Lech Lecha", "Vayera", "Chayei Sarah", "Toldot", "Vayetze", "Vayishlach", "Vayeshev",
+        "Miketz", "Vayigash", "Vayechi", "Shemot", "Va'era", "Bo", "Beshalach", "Yitro", "Mishpatim", "Terumah",
+        "Tetzaveh", "Ki Tisa", "Vayakhel", "Pekudei", "Vayikra", "Tzav", "Shemini", "Tazria", "Metzora",
+        "Acharei Mot", "Kedoshim", "Emor", "Behar", "Bechukotai", "Bamidbar", "Nasso", "Beha'alotcha", "Shelach",
+        "Korach", "Chukat", "Balak", "Pinchas", "Matot", "Masei", "Devarim", "Va'etchanan", "Eikev", "Re'eh",
+        "Shoftim", "Ki Tetze", "Ki Tavo", "Nitzavim", "Vayelech", "Ha'azinu", "Vezot Haberachah")
+    private const val VAYAKHEL = 21; private const val TAZRIA = 26; private const val ACHAREI = 28
+    private const val BEHAR = 31; private const val CHUKAT = 38; private const val MATOT = 41; private const val NITZAVIM = 50
+
+    private fun dow(fixed: Long) = Math.floorMod(fixed, 7L).toInt() // 0 Sunday … 6 Shabbat
+
+    private fun noParsha(h: Heb.Date, israel: Boolean): Boolean {
+        val md = h.month to h.day
+        if (israel && md in setOf(Heb.TISHREI to 23, Heb.NISAN to 22, Heb.SIVAN to 7)) return false
+        return (h.month == Heb.TISHREI && (h.day in listOf(1, 2, 10) || h.day in 15..23)) ||
+            (h.month == Heb.NISAN && h.day in 15..22) || (h.month == Heb.SIVAN && h.day in 6..7)
+    }
+
+    private val tables = HashMap<Pair<Int, Boolean>, Map<Long, List<Int>?>>()
+
+    /** Each Shabbat of year [y] (by its fixed day) and its parsha: one, two, or none. */
+    fun table(y: Int, israel: Boolean): Map<Long, List<Int>?> = synchronized(tables) { tables.getOrPut(y to israel) {
+        val list = ArrayDeque(listOf(51, 52) + (0 until 52))
+        val out = LinkedHashMap<Long, List<Int>?>()
+        val leap = Heb.leap(y)
+        val pesach = dow(Heb.fixed(y, Heb.NISAN, 15))
+        val rh = Heb.newYear(y)
+        if (dow(rh) > 3) list.removeFirst()
+        var sh = rh + Math.floorMod(6 - dow(rh), 7)
+        val end = Heb.newYear(y + 1)
+        while (sh < end) {
+            if (noParsha(Heb.of(sh), israel)) out[sh] = null
+            else {
+                val p = list.removeFirst()
+                val double = (p == VAYAKHEL && Math.floorDiv(Heb.fixed(y, Heb.NISAN, 14) - sh, 7L) < 3) ||
+                    ((p == TAZRIA || p == ACHAREI) && !leap) ||
+                    (p == BEHAR && !leap && (!israel || pesach != 6)) ||
+                    (p == CHUKAT && !israel && pesach == 4) ||
+                    (p == MATOT && Math.floorDiv(Heb.fixed(y, Heb.AV, 9) - sh, 7L) < 2) ||
+                    (p == NITZAVIM && dow(Heb.newYear(y + 1)) > 3)
+                out[sh] = if (double) listOf(p, list.removeFirst()) else listOf(p)
+            }
+            sh += 7
+        }
+        out
+    } }
+
+    /** The parsha of the Shabbat on or after [date] (null: that Shabbat is a Yom Tov's). */
+    fun of(date: LocalDate, israel: Boolean): List<Int>? {
+        val f = Heb.fixed(date); val sh = f + Math.floorMod(6 - dow(f), 7)
+        return table(Heb.of(sh).year, israel)[sh]
+    }
+
+    /** What Monday, Thursday and Shabbat Mincha read from: the next Shabbat's parsha that has one. */
+    fun reading(date: LocalDate, israel: Boolean): Int {
+        var d = date
+        while (true) { of(d, israel)?.let { return it[0] }; d = d.plusDays(7) }
+    }
+
+    fun name(ps: List<Int>, he: Boolean) = ps.joinToString(if (he) "-" else "-") { (if (he) HE else EN)[it] }
+}

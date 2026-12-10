@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Make the siddur interlinear: split each segment's Hebrew and its Metsudah English into phrase pairs.
+
+Sefaria serves the Metsudah linear translation a sentence at a time, without its phrase breaks. A
+language model (Gemini, through the API) is shown the segment's words, numbered, and answers only
+with where each phrase starts in each language: numbers, never text. Every chunk is then cut from
+the segment's own words, so the pairs put back together are the segment exactly (this is checked),
+and no word is added, dropped or changed; only where a phrase ends can be wrong. Parentheses and
+brackets are never cut (the Ten Days' words are taken out whole by the app).
+
+Writes "il" into each section of app/src/main/assets/siddur/*.json, beside "text" and "trans": for
+each segment null, or a list of [hebrew, english] pairs, each in the segment's own markup.
+
+    python3 tools/align_siddur.py [--models gemini-3.8-flash ...] [--only weekday-shacharit] [--redo]
+
+The answers are cached (tools/align-cache.json, kept in git): run it again to finish what a
+day's quota left, or after a refetch to align only what changed.
+"""
+import argparse, concurrent.futures as cf, glob, html, json, os, re, sys, threading, time, urllib.error, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'siddur')
+CACHE = os.path.join(ROOT, 'tools', 'align-cache.json')
+STYLES = ('b', 'i', 'small', 'big')
+
+
+# --- Words -----------------------------------------------------------------------
+def strip_footnotes(s):
+    """As the app does: Sefaria's footnote markers and notes go."""
+    s = re.sub(r'<sup class="footnote-marker">.*?</sup>', '', s, flags=re.S)
+    out, i = [], 0
+    while i < len(s):
+        if s.startswith('<i class="footnote">', i):
+            depth = 0
+            while i < len(s):
+                if s.startswith('<i', i) and i + 2 < len(s) and s[i + 2] in '> ': depth += 1
+                elif s.startswith('</i>', i):
+                    depth -= 1
+                    if depth == 0: i += 4; break
+                i += 1
+            continue
+        out.append(s[i]); i += 1
+    return ''.join(out)
+
+
+def words(s):
+    """The segment's words, each a list of (text, styles) pieces: its markup undone, its style kept."""
+    s = re.sub(r'</?a[^>]*>', '', s)
+    out, cur, open_ = [], [], []
+    for tok in re.split(r'(<[^>]+>|\s+)', s):
+        if not tok: continue
+        m = re.fullmatch(r'<(/?)(\w+)[^>]*>', tok)
+        if m:
+            name = m.group(2).lower()
+            if name in STYLES:
+                if m.group(1):
+                    if name in open_: open_.remove(name)
+                else: open_.append(name)
+                continue
+            if name != 'br': continue
+            tok = ' '
+        if tok.isspace():
+            if cur: out.append(cur); cur = []
+            continue
+        cur.append((html.unescape(tok), tuple(t for t in STYLES if t in open_)))
+    if cur: out.append(cur)
+    return out
+
+
+def render(ws):
+    """Words back to markup, each run of a style in its tag."""
+    def one(text, st):
+        t = html.escape(text, quote=False)
+        for tag in st: t = f'<{tag}>{t}</{tag}>'
+        return t
+    out = ' '.join(''.join(one(t, st) for t, st in w) for w in ws)
+    for tag in STYLES:  # join a style's runs: "</b> <b>" becomes " ".
+        out = out.replace(f'</{tag}> <{tag}>', ' ')
+    return out
+
+
+def plain(w):
+    return ''.join(t for t, _ in w)
+
+
+def depth_after(ws):
+    """For each word, whether a parenthesis or bracket is still open after it."""
+    d, out = 0, []
+    for w in ws:
+        for ch in plain(w):
+            if ch in '([': d += 1
+            elif ch in ')]': d = max(0, d - 1)
+        out.append(d > 0)
+    return out
+
+
+# --- The model -----------------------------------------------------------------------
+PROMPT = """You are aligning Hebrew prayers with their English translation (the Metsudah linear siddur) phrase by phrase, for an interlinear siddur where each Hebrew phrase is printed with its English directly beneath it.
+
+For EACH segment below, split its Hebrew and its English into the same number of chunks, in order, so that chunk k of the English translates chunk k of the Hebrew. Chunks are contiguous runs of words. Make them as short as the translation allows: usually one to four Hebrew words. Where the English reorders words, make the chunk big enough to hold the whole reordering. Bracketed English words added by the translator go with the Hebrew they explain. A rubric (an instruction) is its own chunk with its English. If one side has a word or phrase with nothing on the other side, attach it to a neighbouring chunk.
+
+Answer with JSON only: {"segments": [{"id": "<segment id>", "chunks": [[h, e], ...]}, ...]} with every segment, where h is the index of the first Hebrew word of a chunk and e the index of the first English word of that chunk. The first is [0, 0]; both numbers strictly increase.
+
+%s
+"""
+
+lock = threading.Lock()
+MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview',
+          'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+
+
+def block(sid, he, en):
+    return (f'SEGMENT {sid}\nHEBREW WORDS: ' + ' '.join(f'{i}:{plain(w)}' for i, w in enumerate(he)) +
+            '\nENGLISH WORDS: ' + ' '.join(f'{i}:{plain(w)}' for i, w in enumerate(en)) + '\n')
+
+
+class Spent(Exception): pass
+
+
+def ask(model, segs):
+    """segs: [(id, he, en)]. Returns {id: chunks}."""
+    body = {
+        'contents': [{'role': 'user', 'parts': [{'text': PROMPT % '\n'.join(block(*x) for x in segs)}]}],
+        'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0},
+    }
+    url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method='POST', headers={
+        'Content-Type': 'application/json', 'x-goog-api-key': 'proxy-injected'})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode(errors='replace')
+        if e.code == 429:
+            if 'PerDay' in msg: raise Spent(model)
+            m = re.search(r'retry in ([\d.]+)s', msg)
+            time.sleep(float(m.group(1)) + 1 if m else 30)
+            return None
+        if e.code in (403, 404): raise Spent(model)  # not served to this key
+        time.sleep(30)
+        raise RuntimeError(f'{model}: {e.code} {msg[:200]}')
+    txt = ''.join(p.get('text', '') for p in d['candidates'][0]['content']['parts'] if not p.get('thought'))
+    return {re.sub(r'\D', '', str(x['id'])): x['chunks'] for x in json.loads(txt)['segments']}
+
+
+def fix(chunks, he, en):
+    """The model's starts, made valid: in range, strictly increasing, never inside parentheses."""
+    hs, es = [0], [0]
+    ho, eo = depth_after(he), depth_after(en)
+    for c in chunks[1:]:
+        if not (isinstance(c, list) and len(c) == 2): continue
+        h, e = int(c[0]), int(c[1])
+        if not (hs[-1] < h < len(he) and es[-1] < e < len(en)): continue
+        if ho[h - 1] or eo[e - 1]: continue  # a break inside ( ) or [ ]
+        hs.append(h); es.append(e)
+    return list(zip(hs, hs[1:] + [len(he)])), list(zip(es, es[1:] + [len(en)]))
+
+
+def pairs(he, en, chunks):
+    hr, er = fix(chunks, he, en)
+    out = [[render(he[a:b]), render(en[c:d])] for (a, b), (c, d) in zip(hr, er)]
+    # Put back together, the pairs are the segment's words exactly.
+    assert [plain(w) for w in he] == [plain(w) for a, b in hr for w in he[a:b]]
+    assert [plain(w) for w in en] == [plain(w) for c, d in er for w in en[c:d]]
+    return out
+
+
+def wanted(h, e):
+    """Interlinear where there is a prayer and its English (a rubric alone stays as it is)."""
+    if not e or not e.strip(): return False
+    hw = words(h)
+    return len(hw) > 1 and not all('small' in st for w in hw for _, st in w) and len(words(strip_footnotes(e))) > 1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--models', nargs='+', default=MODELS)
+    ap.add_argument('--words', type=int, default=1500)
+    ap.add_argument('--only')
+    ap.add_argument('--redo', action='store_true')
+    ap.add_argument('--limit', type=int)
+    a = ap.parse_args()
+    cache = {} if a.redo or not os.path.exists(CACHE) else json.load(open(CACHE))
+    files = sorted(f for f in glob.glob(os.path.join(ASSETS, '*.json')) if not f.endswith('index.json'))
+    if a.only: files = [f for f in files if os.path.basename(f) == a.only + '.json']
+    jobs = []
+    data = {}
+    for f in files:
+        d = data[f] = json.load(open(f))
+        for s in d['sections']:
+            tr = s.get('trans') or []
+            for i, h in enumerate(s['text']):
+                e = tr[i] if i < len(tr) else ''
+                if wanted(h, e):
+                    jobs.append((f, s, i, h, strip_footnotes(e)))
+    if a.limit: jobs = jobs[:a.limit]
+    key = lambda j: f'{j[3]}\x00{j[4]}'
+    todo = list({key(j): j for j in jobs if key(j) not in cache}.values())
+    # Batches of about 1500 words, a section's segments together.
+    batches, cur, size = [], [], 0
+    for j in todo:
+        n = len(words(j[3])) + len(words(j[4]))
+        if cur and size + n > a.words: batches.append(cur); cur, size = [], 0
+        cur.append(j); size += n
+    if cur: batches.append(cur)
+    print(f'{len(jobs)} segments, {len(todo)} to ask, in {len(batches)} requests', file=sys.stderr)
+    queue = list(batches)
+
+    def worker(model):
+        while True:
+            with lock:
+                if not queue: return
+                b = queue.pop(0)
+            segs = [(str(k), words(j[3]), words(j[4])) for k, j in enumerate(b)]
+            try:
+                got = ask(model, segs)
+            except Spent:
+                print(f'  {model}: spent for today (or not served)', file=sys.stderr)
+                with lock: queue.append(b)
+                return
+            except Exception as e:
+                print(f'  {model}: {str(e)[:200]}', file=sys.stderr); got = None; time.sleep(13)
+            with lock:
+                if got is None: queue.append(b); continue
+                ok = 0
+                for k, j in enumerate(b):
+                    ch = got.get(str(k))
+                    if isinstance(ch, list) and ch: cache[key(j)] = ch; ok += 1
+                    else: queue.append([j])
+                json.dump(cache, open(CACHE, 'w'), ensure_ascii=False)
+                print(f'  {model}: {ok}/{len(b)}; {len(cache)} cached, {len(queue)} requests left', file=sys.stderr)
+            time.sleep(13)
+
+    with cf.ThreadPoolExecutor(len(a.models)) as ex:
+        list(ex.map(worker, a.models))
+    left = sum(len(b) for b in queue)
+    if left: print(f'{left} segments not yet aligned: run again later (the cache keeps what is done)', file=sys.stderr)
+
+    n = 0
+    for f, d in data.items():
+        for s in d['sections']:
+            s['il'] = [None] * len(s['text'])
+        for (ff, s, i, h, e) in jobs:
+            if ff != f: continue
+            ch = cache.get(f'{h}\x00{e}')
+            if ch is None: continue
+            p = pairs(words(h), words(e), ch)
+            if len(p) > 1: s['il'][i] = p; n += 1
+        for s in d['sections']:
+            if not any(s['il']): del s['il']
+        with open(f, 'w') as fh:
+            json.dump(d, fh, ensure_ascii=False, separators=(',', ':'))
+    print(f'interlinear: {n} segments', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

@@ -20,7 +20,8 @@ class Ctx(val day: Day, val service: Service, val minyan: Boolean, val woman: Bo
 
 class Rule(val from: Int, val to: Int, val show: (Ctx) -> Boolean)
 
-class Step(val file: String, val section: String, val show: (Ctx) -> Boolean = { true })
+/** A section of the siddur, when [show]; only its [lines] (by segment number) where given. */
+class Step(val file: String, val section: String, val lines: ((Ctx) -> IntRange)? = null, val show: (Ctx) -> Boolean = { true })
 
 object Rules {
     private fun r(from: Int, to: Int = from, show: (Ctx) -> Boolean) = Rule(from, to, show)
@@ -103,6 +104,32 @@ object Rules {
     fun omerLine(c: Ctx, i: Int) = i !in 4..52 || i - 3 == c.day.omer
 
     private fun hasReading(c: Ctx) = c.minyan && c.day.torahReading
+    private fun hasParsha(c: Ctx) = hasReading(c) && !c.day.roshChodesh && !c.day.cholHamoed && c.day.fast == null &&
+        c.day.chanukah == 0 && !c.day.purim
+
+    /** The week's parsha in the book of readings: its title and its first aliyot. */
+    fun parshaLines(c: Ctx): IntRange = Parsha.reading(c.day.date, c.day.israel).let { 2 + 2 * it..3 + 2 * it }
+
+    /**
+     * Chol HaMoed Sukkot: the day's Hoshana, by the weekday Sukkot began (the siddur's order of the
+     * Hoshanot), as segment numbers in "first-day-chol-hamoed"; null on Shabbat's, Om Netzurah, which
+     * is the Shabbat section's.
+     */
+    fun hoshana(d: Day): Int? {
+        val first = Heb.fixed(d.y, Heb.TISHREI, 15)
+        val day = (d.fixed - first).toInt()  // 0: the first day of Sukkot
+        val n: Int? = null
+        val order = when (Math.floorMod(first, 7L).toInt()) {
+            1 -> listOf(7, 12, 27, 17, 32, n)    // Monday
+            2 -> listOf(7, 12, 27, 32, n, 22)    // Tuesday
+            4 -> listOf(7, 12, n, 27, 32, 22)    // Thursday
+            else -> listOf(n, 7, 27, 12, 32, 22) // Shabbat
+        }
+        return order.getOrNull(day)
+    }
+    val HOSHANA_NAMES = mapOf(7 to ("Lema'an Amitach" to "למען אמתך"), 12 to ("Even Shetiyah" to "אבן שתיה"),
+        17 to ("Om Ani Chomah" to "אום אני חומה"), 22 to ("Adon Hamoshi'a" to "אדון המושיע"),
+        27 to ("E'eroch Shu'i" to "אערוך שועי"), 32 to ("Kel Lemosha'ot" to "קל למושעות"))
 
     val PLAN: Map<Service, List<Step>> = mapOf(
         Service.SHACHARIT to listOf(
@@ -118,19 +145,22 @@ object Rules {
             Step("weekday-shacharit", "yishtabach"),
             Step("weekday-shacharit", "the-shema"),
             Step("weekday-shacharit", "amidah"),
-            Step("fast-days", "selichot-for-asara-b-tevet") { it.minyan && it.day.fast == Day.Fast.TEVET },
-            Step("fast-days", "selichot-for-taanit-esther") { it.minyan && it.day.fast == Day.Fast.ESTHER },
-            Step("fast-days", "selichot-for-17-tamuz") { it.minyan && it.day.fast == Day.Fast.TAMUZ },
+            // Said alone too (the notes say what an individual leaves out).
+            Step("fast-days", "selichot-for-asara-b-tevet") { it.day.fast == Day.Fast.TEVET },
+            Step("fast-days", "selichot-for-taanit-esther") { it.day.fast == Day.Fast.ESTHER },
+            Step("fast-days", "selichot-for-17-tamuz") { it.day.fast == Day.Fast.TAMUZ },
             Step("shaking-lulav", "shaking-lulav") { it.day.sukkotCholHamoed },
             Step("rosh-chodesh", "hallel") { it.day.hallel != Day.Hallel.NONE },
-            Step("sukkot", "order-of-hoshanot") { it.day.sukkotCholHamoed && !it.day.hoshanaRabba },
             Step("sukkot", "first-day-chol-hamoed") { it.day.sukkotCholHamoed && !it.day.hoshanaRabba },
             Step("sukkot", "hoshana-rabba") { it.day.hoshanaRabba },
             Step("weekday-shacharit", "avinu-malkeinu") { it.avinuMalkeinu },
             Step("weekday-shacharit", "tachanun") { it.tachanun },
             Step("weekday-shacharit", "for-monday-thursday"),
             Step("rosh-chodesh", "torah-reading") { hasReading(it) && it.day.roshChodesh },
-            Step("weekday-shacharit", "torah-reading") { hasReading(it) && !it.day.roshChodesh },
+            // Monday and Thursday: the Torah taken out, the week's parsha read, the Torah returned.
+            Step("weekday-shacharit", "torah-reading", { 0..21 }) { hasParsha(it) },
+            Step("torah-readings", "torah-reading-for-shabbat-mincha-monday-thursday", { parshaLines(it) }) { hasParsha(it) },
+            Step("weekday-shacharit", "torah-reading", { 22..99 }) { hasParsha(it) },
             Step("torah-readings", "torah-reading-for-chol-hamoed-pesach") { hasReading(it) && it.day.pesachCholHamoed },
             Step("torah-readings", "torah-reading-for-chol-hamoed-sukkot") { hasReading(it) && it.day.sukkotCholHamoed },
             Step("torah-readings", "fast-day-torah-reading") { hasReading(it) && it.day.fast != null },
@@ -169,11 +199,15 @@ object Rules {
 
     fun show(c: Ctx, key: String, i: Int): Boolean {
         if (key == "weekday-maariv/sefirat-haomer" && !omerLine(c, i)) return false
+        if (key == "sukkot/first-day-chol-hamoed") {
+            val h = hoshana(c.day)
+            return i in 1..5 || i == 36 || (h != null && i in h..h + 3)
+        }
         return RULES[key].orEmpty().all { i !in it.from..it.to || it.show(c) }
     }
 
     /** What today adds or leaves out, in a line each: what the siddur's rubrics would have you look for. */
-    fun notes(c: Ctx, he: Boolean): List<String> {
+    fun notes(c: Ctx, he: Boolean, brief: Boolean = false): List<String> {
         val d = c.day
         val out = mutableListOf<String>()
         fun add(e: String, h: String) { out += if (he) h else e }
@@ -183,11 +217,26 @@ object Rules {
         if (d.purim) add("Purim", "פורים")
         if (d.cholHamoed) add("Chol HaMoed", "חול המועד")
         d.fast?.let { add("A fast day", "תענית ציבור") }
+        if (c.service == Service.SHACHARIT) when (d.fast) {
+            null, Day.Fast.AV -> {}
+            Day.Fast.GEDALIAH -> add("Selichot of the Ten Days (in their own book)", "סליחות לעשרת ימי תשובה (בספר הסליחות)")
+            else -> if (c.minyan) add("Selichot", "סליחות")
+                else add("Selichot: alone, the Thirteen Attributes are read with the Torah's tune, and the Aramaic left out",
+                    "סליחות: ביחיד, י״ג מידות בטעמי המקרא, ובלי הבקשות בארמית")
+        }
+        if (d.tishaBav && c.service == Service.SHACHARIT) add("Kinot (in their own book)", "קינות (בספר הקינות)")
+        if (c.service == Service.SHACHARIT && d.sukkotCholHamoed && !d.hoshanaRabba)
+            hoshana(d)?.let { h -> HOSHANA_NAMES[h]?.let { add("Hoshana: ${it.first}", "הושענא: ${it.second}") } }
         if (c.ayt) add("Aseret Yemei Teshuva: HaMelech HaKadosh, Zochrenu…", "עשרת ימי תשובה: המלך הקדוש, זכרנו…")
-        add(if (d.summer) "Morid hatal" else "Mashiv haruach umorid hageshem",
-            if (d.summer) "מוריד הטל" else "משיב הרוח ומוריד הגשם")
-        add(if (d.talUmatar) "Tal umatar livracha" else "Veten beracha",
-            if (d.talUmatar) "טל ומטר לברכה" else "ותן ברכה")
+        // The season's words: in the siddur's notes every day; on the clock for the thirty days after
+        // they change (while a slip is still likely).
+        fun since(m: Int, dd: Int) = (d.fixed - Heb.fixed(d.y, m, dd)) in 0..29
+        if (!brief || since(Heb.TISHREI, 22) || since(Heb.NISAN, 15))
+            add(if (d.summer) "Morid hatal" else "Mashiv haruach umorid hageshem",
+                if (d.summer) "מוריד הטל" else "משיב הרוח ומוריד הגשם")
+        if (!brief || d.talUmatar != Day(d.date.minusDays(30), d.israel).talUmatar)
+            add(if (d.talUmatar) "Tal umatar livracha" else "Veten beracha",
+                if (d.talUmatar) "טל ומטר לברכה" else "ותן ברכה")
         if (d.yaalehVeyavo) add("Ya'aleh Veyavo", "יעלה ויבא")
         if (d.alHanissim) add("Al HaNissim", "על הניסים")
         if (c.service == Service.MINCHA && d.fast != null) add("Aneinu", "עננו")
@@ -202,7 +251,8 @@ object Rules {
         }
         if (c.service != Service.MAARIV) {
             if (c.avinuMalkeinu) add("Avinu Malkeinu", "אבינו מלכנו")
-            add(if (c.tachanun) "Tachanun" else "No Tachanun", if (c.tachanun) "תחנון" else "אין אומרים תחנון")
+            if (!brief || !c.tachanun)
+                add(if (c.tachanun) "Tachanun" else "No Tachanun", if (c.tachanun) "תחנון" else "אין אומרים תחנון")
         }
         if (c.service == Service.MAARIV) {
             if (c.motzaei) add("Atah chonantanu; Havdalah", "אתה חוננתנו; הבדלה")
@@ -210,6 +260,9 @@ object Rules {
             if (d.chanukah > 0) add("Light ${d.chanukah} ${if (d.chanukah == 1) "candle" else "candles"}", "מדליקים ${d.chanukah} נרות")
         }
         if (d.megillah && c.service != Service.MINCHA) add("Megillah", "קריאת המגילה")
+        if (c.service == Service.SHACHARIT && hasParsha(c)) Parsha.reading(d.date, d.israel).let {
+            add("Torah: ${Parsha.EN[it]}", "קריאת התורה: ${Parsha.HE[it]}")
+        }
         return out
     }
 }

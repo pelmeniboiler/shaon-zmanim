@@ -18,6 +18,15 @@ class SettingsActivity : Activity() {
 
     override fun onResume() { super.onResume(); render() }
 
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        if (Place.canLocate(this)) {
+            Prefs.of(this).edit().putBoolean("here", true).apply()
+            Place.refresh(this) { Scheduler.replan(this) }
+            Scheduler.replan(this)
+        }
+        render()
+    }
+
     private fun render() {
         val c = this
         val p = Prefs.of(c)
@@ -33,6 +42,23 @@ class SettingsActivity : Activity() {
         top.addView(Ui.button(c, "‹", 18f) { finish(); Ui.noTransition(this) })
         top.addView(Ui.text(c, "  " + getString(R.string.settings), 22f, bold = true), Ui.weight())
         col.addView(top, Ui.full())
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            col.addView(Ui.rule(c))
+            col.addView(Ui.text(c, getString(R.string.notifications_off), 15f))
+            col.addView(Ui.button(c, getString(R.string.notifications_allow), 15f) {
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }, Ui.full().apply { topMargin = Ui.dpi(c, 6) })
+        }
+
+        col.addView(Ui.rule(c))
+        col.addView(Ui.text(c, getString(R.string.place_settings), 15f, bold = true))
+        col.addView(CheckRow(c, getString(R.string.place_toggle), place.here) { on ->
+            if (!on) { Place.saveJerusalem(c); Scheduler.replan(c) }
+            else if (Place.canLocate(c)) { p.edit().putBoolean("here", true).apply(); Place.refresh(c) { Scheduler.replan(c) }; Scheduler.replan(c) }
+            else requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+        }, Ui.full())
 
         if (!Scheduler.canExact(c)) {
             col.addView(Ui.rule(c))

@@ -70,4 +70,30 @@ class LuachTest {
         assertTrue(day("2027-10-05").tachanun)                 // 4 Tishrei
         assertFalse(day("2027-10-12").tachanun)                // after Yom Kippur
     }
+
+    /** Every Shabbat's parsha, 5760–5860, in and out of Israel, as pyluach has it (tools: parsha.txt). */
+    @Test fun parsha() {
+        val lines = javaClass.getResourceAsStream("/parsha.txt")!!.bufferedReader().readLines().filter { it.isNotBlank() }
+        assertTrue(lines.size > 10_000)
+        for (l in lines) {
+            val (d, il, p) = l.split(" ")
+            val want = if (p == "-") null else p.split(",").map { it.toInt() }
+            assertEquals(l, want, Parsha.of(LocalDate.parse(d), il == "1"))
+        }
+        assertEquals(listOf(9), Parsha.of(LocalDate.parse("2026-12-10"), false))   // Miketz, Shabbat Chanukah
+        assertEquals(9, Parsha.reading(LocalDate.parse("2026-12-10"), true))
+        assertEquals("Vayakhel-Pekudei", Parsha.name(listOf(21, 22), false))
+    }
+
+    /** Each day of Chol HaMoed its own Hoshana, by the weekday Sukkot began. */
+    @Test fun hoshanot() {
+        // 5786: Sukkot began on Tuesday, 7 October 2025.
+        assertEquals(12, Rules.hoshana(day("2025-10-08")))   // Even Shetiyah
+        assertEquals(27, Rules.hoshana(day("2025-10-09")))   // E'eroch Shu'i
+        assertEquals(32, Rules.hoshana(day("2025-10-10")))   // Kel Lemosha'ot
+        assertNull(Rules.hoshana(day("2025-10-11")))         // Shabbat: Om Netzurah
+        assertEquals(22, Rules.hoshana(day("2025-10-12")))   // Adon Hamoshi'a
+        // 5788: on Shabbat, 16 October 2027; Sunday is Lema'an Amitach.
+        assertEquals(7, Rules.hoshana(day("2027-10-17")))
+    }
 }

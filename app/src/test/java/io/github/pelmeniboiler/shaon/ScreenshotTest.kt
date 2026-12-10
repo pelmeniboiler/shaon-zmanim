@@ -3,6 +3,7 @@ package io.github.pelmeniboiler.shaon
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -25,6 +26,37 @@ class ScreenshotTest {
     }
 
     private fun root(a: android.app.Activity) = a.window.decorView
+
+    /** Past the first run, as a returning user is. */
+    @Before fun setUp() {
+        Prefs.of(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean("setup", true).commit()
+    }
+
+    @Test fun setup() = shoot(root(Robolectric.buildActivity(SetupActivity::class.java).setup().get()), "setup")
+    @Test @Config(qualifiers = "w800dp-h411dp-land-xxhdpi") fun mainLandscape() =
+        shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main-land")
+
+    /** The wheel at about 9 pm in Jerusalem, every night of a month (Tevet 5787), in rows of six. */
+    @Test fun month() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val size = 360; val cols = 6; val n = 30
+        val sheet = Bitmap.createBitmap(size * cols, size * ((n + cols - 1) / cols), Bitmap.Config.ARGB_8888)
+        val cv = Canvas(sheet)
+        cv.drawRect(0f, 0f, sheet.width.toFloat(), sheet.height.toFloat(), android.graphics.Paint().apply { color = Ui.paper(app) })
+        val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Ui.ink(app); textSize = 26f }
+        for (k in 0 until n) {
+            val t = java.time.Instant.parse("2026-12-10T19:00:00Z").toEpochMilli() + k * 86_400_000L
+            val d = DialView(app)
+            d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon)
+            d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
+            d.layout(0, 0, d.measuredWidth, d.measuredHeight)
+            cv.save(); cv.translate((k % cols * size).toFloat(), (k / cols * size).toFloat())
+            cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
+            cv.drawText(java.time.LocalDate.parse("2026-12-10").plusDays(k.toLong()).toString().substring(5) +
+                String.format(" %.2f", Zmanim.moonPhase(t)), (k % cols * size + 8).toFloat(), (k / cols * size + 26).toFloat(), label)
+        }
+        File(File("build/screens").apply { mkdirs() }, "month.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     @Test fun main() = shoot(root(Robolectric.buildActivity(MainActivity::class.java).setup().get()), "main")
     @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun mainNight() =

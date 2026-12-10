@@ -21,6 +21,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".SetupActivity" android:exported="false" />
         <activity android:name=".SiddurActivity" android:exported="false" />
         <receiver android:name=".AlarmReceiver" android:exported="false" />
         <receiver android:name=".RescheduleReceiver" android:exported="true">

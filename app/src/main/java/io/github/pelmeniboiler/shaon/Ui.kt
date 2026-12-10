@@ -140,11 +140,14 @@ class CheckRow(c: Context, label: CharSequence, var checked: Boolean, private va
         setPadding(0, Ui.dpi(c, 8), 0, Ui.dpi(c, 8))
         val size = Ui.dpi(c, 19)
         addView(boxView, LayoutParams(size, size).apply { marginEnd = Ui.dpi(c, 8) })
-        addView(Ui.text(c, label), Ui.weight())
+        addView(Ui.text(c, label).apply { setLineSpacing(0f, 1.05f) }, Ui.weight())
         isClickable = true
         background = null
         setOnClickListener { checked = !checked; boxView.invalidate(); onChange(checked) }
     }
+
+    /** Set without calling back (for choices that exclude each other). */
+    fun set(v: Boolean) { checked = v; boxView.invalidate() }
 }
 
 /** A setting with a few values: tapping steps to the next. */

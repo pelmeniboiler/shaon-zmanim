@@ -7,16 +7,21 @@ night, with 1080 chalakim to the hour. The dial runs counterclockwise with Hebre
 ## What it does
 
 - **The clock**: the dial, the hour and chalakim, the Hebrew date (the day begins at shkia), netz and shkia,
-  the named zmanim (GRA) in sha'ot zmaniyot, and the coming molad. Jerusalem by default, or this device's
-  position when asked.
-- **Tefilot**: which one it is time for, and **today's** text of each, Nusach Sefard, **interlinear** where the
-  English is there: each Hebrew line with its English under it (the EN button turns the English off). A luach
+  the named zmanim (GRA) in sha'ot zmaniyot, the week's parsha, and the coming molad. In the dial, a lunisolar
+  wheel: the sun rises at its right at netz and sets at its left at shkia, and the moon, drawn at its phase,
+  turns a phase behind it (tested against the sky: `LunisolarTest`). The first run asks once where the zmanim
+  are for (Jerusalem, or this phone's location, checked quietly each time the app opens), and lets Android ask
+  about notifications.
+- **Tefilot**: which one it is time for, and **today's** text of each, Nusach Sefard, **interlinear**: each
+  Hebrew phrase with its English under it (the EN button turns the English off). A luach
   works out the day (Rosh Chodesh, Chol HaMoed, Chanukah, Purim and Shushan Purim, the fasts and their
   postponements, the Ten Days, the seasons' words in and out of Israel, the Omer, Tachanun's days) and the
   siddur shows only what is said: Ya'aleh Veyavo, Al HaNissim, Aneinu, Nachem, the Ten Days' words, morid hatal
-  or mashiv haruach, tal umatar or veten beracha, Hallel whole or half, Musaf, Hoshanot, Avinu Malkeinu,
+  or mashiv haruach, tal umatar or veten beracha, Hallel whole or half, Musaf, the day's Hoshana, the fast's
+  Selichot, Avinu Malkeinu,
   Tachanun or not, the day's psalm, Ledavid in Elul, Atah chonantanu and Havdalah, today's count of the Omer,
-  the Megillah, the Chanukah lights. Settings: praying with a minyan (Kaddish, Kedusha, the Torah reading) or
+  the Megillah, the Chanukah lights, and on Monday and Thursday the week's parsha (the parsha is Irv Bromberg's
+  reckoning, checked against pyluach Shabbat by Shabbat for a century, in and out of Israel). Settings: praying with a minyan (Kaddish, Kedusha, the Torah reading) or
   alone, and a woman's morning blessings or a man's. The whole siddur is browsable too.
 - **Notifications**, each a setting:
   - before any of the named zmanim (Netz, Sof Shema, Sof Tefila, Chatzot, Mincha Gedola, Mincha Ketana,
@@ -51,8 +56,15 @@ It is the site's, so it keeps the site's rules:
 calls for (Shabbat and Yom Tov themselves are left out: the phone is put away): the Hebrew of the Metsudah
 siddur (1981) and the English of the Metsudah linear siddur by Avrohom Davis, both CC-BY, and, for what the
 Metsudah text lacks (Hallel, Musaf, the festivals, the fasts' selichot, the blessings), the Hebrew of Torat Emet,
-**CC-BY-NC**: so the app is and stays non-commercial. `python3 tools/fetch_siddur.py` fetches them again. The
-interlinear pairs Sefaria's segments line for line; where the two don't line up, the Hebrew stands alone.
+**CC-BY-NC**: so the app is and stays non-commercial. `python3 tools/fetch_siddur.py` fetches them again.
+
+**The interlinear.** Sefaria serves the Metsudah linear English a sentence at a time, without the printed
+book's phrase breaks. `python3 tools/align_siddur.py` puts them back: a language model (Gemini) is shown each
+segment's Hebrew and English words, numbered, and answers only with the numbers where each phrase begins.
+Every phrase is cut from the segment's own words, and the script checks that the pairs, put back together, are
+the segment exactly: no word is added, dropped or changed, and a parenthesis is never cut. Only where a phrase
+ends is the model's judgement, and it can be wrong. Its answers are kept in `tools/align-cache.json`, so a run
+asks only about what is new. Where a segment has no alignment yet, its Hebrew and English stand whole.
 Hallelu-yah is printed as siddurim print it.
 
 The day's rules (`Rules.kt`) name the siddur's lines by number; `RulesTest` checks each still holds the words it

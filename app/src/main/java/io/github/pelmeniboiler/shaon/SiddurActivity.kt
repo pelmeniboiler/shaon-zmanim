@@ -27,7 +27,8 @@ import java.time.ZoneId
 class SiddurActivity : Activity() {
     private sealed class Item {
         class Heading(val he: String, val en: String) : Item()
-        class Line(val he: CharSequence, val en: CharSequence?) : Item()
+        /** A segment: its Hebrew and English whole, and phrase by phrase where they were aligned. */
+        class Line(val he: CharSequence, val en: CharSequence?, val pairs: List<Pair<CharSequence, CharSequence>>? = null) : Item()
         class Note(val text: String) : Item()
         class Link(val he: String, val en: String, val part: String, val section: String) : Item()
     }
@@ -125,7 +126,7 @@ class SiddurActivity : Activity() {
         if (c.restDay) return
         for (step in Rules.PLAN.getValue(service)) {
             if (!step.show(c)) continue
-            section(step.file, step.section)?.let { addSection(it, step.file, c) }
+            section(step.file, step.section)?.let { addSection(it, step.file, c, step.lines?.invoke(c)) }
         }
         source()
     }
@@ -156,23 +157,32 @@ class SiddurActivity : Activity() {
     }
 
     /** One section, with [c]'s rules (null: all of it). Without a minyan, Kaddish and Barchu go. */
-    private fun addSection(s: JSONObject, part: String, c: Ctx?) {
+    private fun addSection(s: JSONObject, part: String, c: Ctx?, only: IntRange? = null) {
         val key = part + "/" + s.getString("id")
-        val text = s.getJSONArray("text"); val trans = s.optJSONArray("trans")
+        val text = s.getJSONArray("text"); val trans = s.optJSONArray("trans"); val il = s.optJSONArray("il")
         val aligned = trans?.takeIf { it.length() == text.length() }
         val he = (0 until text.length()).map { text.getString(it) }
-        val shown = BooleanArray(he.size) { i -> c == null || Rules.show(c, key, i) }
+        val shown = BooleanArray(he.size) { i -> (only == null || i in only) && (c == null || Rules.show(c, key, i)) }
         if (c != null && !c.minyan) Minyan.hide(he, shown)
         val lines = mutableListOf<Item>()
         for (i in he.indices) if (shown[i]) {
             var h = he[i]; var e = aligned?.getString(i)?.let { stripFootnotes(it) }
             if (c != null && !c.day.ayt) { h = Minyan.noAyt(h); e = e?.let { Minyan.noAytEn(it) } }
             if (Minyan.plain(h).isBlank() && e.isNullOrBlank()) continue
-            lines += Item.Line(html(h), e?.let { html(it) })
+            val pairs = il?.optJSONArray(i)?.let { a ->
+                (0 until a.length()).mapNotNull { k ->
+                    var ph = a.getJSONArray(k).getString(0); var pe = a.getJSONArray(k).getString(1)
+                    if (c != null && !c.day.ayt) { ph = Minyan.noAyt(ph); pe = Minyan.noAytEn(pe) }
+                    if (Minyan.plain(ph).isBlank() && pe.isBlank()) null else html(ph) to html(pe)
+                }
+            }
+            lines += Item.Line(html(h), e?.let { html(it) }, pairs)
         }
         if (lines.isEmpty()) return
-        headings += items.size
-        items += Item.Heading(s.getString("he"), s.getString("en"))
+        if (only == null || only.first == 0) {  // a section taken up again after another keeps its one heading
+            headings += items.size
+            items += Item.Heading(s.getString("he"), s.getString("en"))
+        }
         items += lines
     }
 
@@ -204,9 +214,10 @@ class SiddurActivity : Activity() {
         override fun getCount() = if (index) headings.size else items.size
         override fun getItem(p: Int) = if (index) items[headings[p]] else items[p]
         override fun getItemId(p: Int) = p.toLong()
-        override fun getViewTypeCount() = 4
-        override fun getItemViewType(p: Int) = when (getItem(p)) {
-            is Item.Heading -> 0; is Item.Line -> 1; is Item.Note -> 2; is Item.Link -> 3
+        override fun getViewTypeCount() = 5
+        override fun getItemViewType(p: Int) = when (val it = getItem(p)) {
+            is Item.Heading -> 0; is Item.Note -> 2; is Item.Link -> 3
+            is Item.Line -> if (interlinear && it.pairs != null) 4 else 1
         }
 
         override fun getView(p: Int, convert: View?, parent: ViewGroup): View {
@@ -229,7 +240,9 @@ class SiddurActivity : Activity() {
                 is Item.Link -> ((convert as? TextView) ?: Ui.text(c, "", 17f).apply {
                     setPadding(pad, Ui.dpi(c, 8), pad, Ui.dpi(c, 8))
                 }).apply { text = if (Lang.hebrew()) it.he else "${it.en}  ·  ${it.he}" }
-                is Item.Line -> ((convert as? LinearLayout) ?: Ui.column(c).apply {
+                is Item.Line -> if (interlinear && it.pairs != null) ((convert as? Interlinear) ?: Interlinear(c).apply {
+                    setPadding(pad, Ui.dpi(c, 8), pad, Ui.dpi(c, 8))
+                }).apply { show(it.pairs) } else ((convert as? LinearLayout) ?: Ui.column(c).apply {
                     setPadding(pad, Ui.dpi(c, 6), pad, Ui.dpi(c, 6))
                     addView(Ui.text(c, "", 22f).apply {
                         gravity = Gravity.START; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.15f)
@@ -286,4 +299,68 @@ object Minyan {
     private val AYT_EN = Regex("\\s*\\((?:During the )?Ten Days of Penitence[^)]*\\)")
     fun noAyt(s: String) = AYT.replace(s, "")
     fun noAytEn(s: String) = AYT_EN.replace(s, "")
+}
+
+/**
+ * Phrase by phrase: each Hebrew phrase with its English under it, the pairs set from the right and
+ * wrapping as the Hebrew does. A pair is as wide as the wider of its two (the English wraps within a
+ * share of the line rather than push its Hebrew far apart).
+ */
+class Interlinear(c: android.content.Context) : ViewGroup(c) {
+    private val gapX = Ui.dpi(c, 12)
+    private val gapY = Ui.dpi(c, 10)
+    private val heFace = Typeface.create(Ui.frank(c), Typeface.NORMAL)
+    private val enFace = Typeface.create(Ui.frank(c), Typeface.ITALIC)
+
+    fun show(pairs: List<Pair<CharSequence, CharSequence>>) {
+        while (childCount > pairs.size) removeViewAt(childCount - 1)
+        while (childCount < pairs.size) addView(Ui.column(context).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(Ui.text(context, "", 22f, face = heFace).apply {
+                gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL
+            }, Ui.wrap().apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(Ui.text(context, "", 14f, face = enFace).apply {
+                gravity = Gravity.CENTER; setLineSpacing(0f, 0.95f)
+            }, Ui.wrap().apply { gravity = Gravity.CENTER_HORIZONTAL })
+        })
+        pairs.forEachIndexed { k, (he, en) ->
+            val col = getChildAt(k) as LinearLayout
+            (col.getChildAt(0) as TextView).text = he
+            (col.getChildAt(1) as TextView).text = en
+        }
+        requestLayout()
+    }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val width = MeasureSpec.getSize(wSpec)
+        val inner = width - paddingLeft - paddingRight
+        var x = 0; var lineH = 0; var h = 0
+        for (k in 0 until childCount) {
+            val col = getChildAt(k) as LinearLayout
+            val he = col.getChildAt(0) as TextView; val en = col.getChildAt(1) as TextView
+            // The English may take the Hebrew's width, or up to half the line, before it wraps.
+            val heW = minOf(inner, he.paint.measureText(he.text, 0, he.text.length).toInt() + he.totalPaddingLeft + he.totalPaddingRight + 2)
+            val enW = en.paint.measureText(en.text, 0, en.text.length).toInt() + 2
+            val w = minOf(inner, maxOf(heW, minOf(enW, maxOf(heW, inner / 2))))
+            col.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (x > 0 && x + col.measuredWidth > inner) { h += lineH + gapY; x = 0; lineH = 0 }
+            x += col.measuredWidth + gapX
+            lineH = maxOf(lineH, col.measuredHeight)
+        }
+        h += lineH
+        setMeasuredDimension(width, h + paddingTop + paddingBottom)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val inner = r - l - paddingLeft - paddingRight
+        val right = r - l - paddingRight
+        var x = 0; var y = paddingTop; var lineH = 0
+        for (k in 0 until childCount) {
+            val col = getChildAt(k)
+            if (x > 0 && x + col.measuredWidth > inner) { y += lineH + gapY; x = 0; lineH = 0 }
+            col.layout(right - x - col.measuredWidth, y, right - x, y + col.measuredHeight)
+            x += col.measuredWidth + gapX
+            lineH = maxOf(lineH, col.measuredHeight)
+        }
+    }
 }

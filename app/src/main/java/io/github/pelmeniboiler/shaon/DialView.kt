@@ -35,7 +35,9 @@ class DialView(c: Context) : View(c) {
     }
 
     override fun onMeasure(w: Int, h: Int) {
-        val size = Ui.dpi(context, (170 * Ui.K).toInt()).coerceAtMost(MeasureSpec.getSize(w))
+        // As wide as it may be (upright, the screen's width), but never taller than most of the screen.
+        val dm = resources.displayMetrics
+        val size = minOf(MeasureSpec.getSize(w), (dm.heightPixels * 0.72f).toInt(), Ui.dpi(context, 520))
         setMeasuredDimension(size, size)
     }
 
@@ -108,9 +110,9 @@ class DialView(c: Context) : View(c) {
         val window = Path().apply { moveTo(-r, cy); arcTo(dome, 180f, 180f); close() }
         fill.color = paper; cv.drawPath(window, fill)
         // The wheel, in degrees counterclockwise from the right of the horizon: the day's half above it.
-        val sun = if (n.period.day) n.hourF / 12 * 180 else 180 + n.hourF / 12 * 180
+        val sun = Lunisolar.sun(n)
         val phase = Zmanim.moonPhase(t)
-        val moon = sun - phase * 360
+        val moon = Lunisolar.moon(sun, phase)
         val wheel = 19.0
         cv.save(); cv.clipPath(window)
         body(cv, sun, wheel, cy) { sunDisc(cv) }
@@ -152,4 +154,20 @@ class DialView(c: Context) : View(c) {
         fill.color = if (dark) ink else paper
         cv.drawPath(p, fill)
     }
+}
+
+/**
+ * The lunisolar wheel's geometry, in degrees counterclockwise from the right of the horizon (0:
+ * rising, 90: at the top, 180: setting; above the horizon between 0 and 180).
+ */
+object Lunisolar {
+    /** The sun: netz at 0, chatzot at 90, shkia at 180, each half of the turn twelve sha'ot zmaniyot. */
+    fun sun(day: Boolean, hourF: Double) = if (day) hourF / 12 * 180 else 180 + hourF / 12 * 180
+    fun sun(n: Zmanim.Now) = sun(n.period.day, n.hourF)
+
+    /** The moon: a phase's turn behind the sun (with it at the molad, opposite it at the full moon). */
+    fun moon(sun: Double, phase: Double) = sun - phase * 360
+
+    /** Whether a body at [deg] is above the horizon. */
+    fun up(deg: Double) = Math.floorMod(Math.round(deg * 1000), 360_000L).let { it in 1 until 180_000 }
 }
