@@ -23,8 +23,12 @@ class SetupActivity : Activity() {
         val c = this
         val p = Prefs.of(c)
         val col = Ui.column(c).apply { val pad = Ui.dpi(c, 22); setPadding(pad, pad, pad, pad) }
-        col.addView(Ui.text(c, getString(R.string.app_name), 15f), Ui.full())
-        col.addView(Ui.text(c, getString(R.string.setup_title), 26f, bold = true), Ui.full().apply { topMargin = Ui.dpi(c, 4) })
+        col.addView(Ui.text(c, getString(R.string.setup_title), 26f, bold = true), Ui.full())
+        // The clock itself says what the app is.
+        val t = System.currentTimeMillis()
+        col.addView(DialView(c).apply { this.t = t; now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon) },
+            android.widget.LinearLayout.LayoutParams(Ui.dpi(c, 220), Ui.dpi(c, 220)).apply {
+                gravity = android.view.Gravity.CENTER_HORIZONTAL; topMargin = Ui.dpi(c, 12) })
         col.addView(Ui.rule(c))
 
         col.addView(Ui.text(c, getString(R.string.setup_place), 17f, bold = true), Ui.full())
@@ -39,8 +43,6 @@ class SetupActivity : Activity() {
         col.addView(CheckRow(c, getString(R.string.minyan_toggle), s.minyan) { p.edit().putBoolean("minyan", it).apply() }, Ui.full())
         col.addView(CheckRow(c, getString(R.string.woman_toggle), s.woman) { p.edit().putBoolean("woman", it).apply() }, Ui.full())
 
-        col.addView(Ui.rule(c))
-        col.addView(Ui.text(c, getString(R.string.setup_notify), 15f).apply { setLineSpacing(0f, 1.1f) }, Ui.full())
         col.addView(Ui.button(c, getString(R.string.setup_begin), 19f) { begin() },
             Ui.full().apply { topMargin = Ui.dpi(c, 18) })
 

@@ -142,11 +142,11 @@ class SiddurActivity : Activity() {
         for (i in 0 until ps.length()) {
             val p = ps.getJSONObject(i)
             headings += items.size
-            items += Item.Heading(p.getString("he"), p.getString("en"))
+            items += Item.Heading(p.getString("he"), Israeli.en(p.getString("en")))
             val ss = p.getJSONArray("sections")
             for (j in 0 until ss.length()) {
                 val s = ss.getJSONObject(j)
-                items += Item.Link(s.getString("he"), s.getString("en"), p.getString("part"), s.getString("id"))
+                items += Item.Link(s.getString("he"), Israeli.en(s.getString("en")), p.getString("part"), s.getString("id"))
             }
         }
         items += Item.Line("", html("<small>" + idx.getString("source") + "</small>"))
@@ -166,12 +166,12 @@ class SiddurActivity : Activity() {
         if (c != null && !c.minyan) Minyan.hide(he, shown)
         val lines = mutableListOf<Item>()
         for (i in he.indices) if (shown[i]) {
-            var h = he[i]; var e = aligned?.getString(i)?.let { stripFootnotes(it) }
+            var h = he[i]; var e = aligned?.getString(i)?.let { Israeli.en(stripFootnotes(it)) }
             if (c != null && !c.day.ayt) { h = Minyan.noAyt(h); e = e?.let { Minyan.noAytEn(it) } }
             if (Minyan.plain(h).isBlank() && e.isNullOrBlank()) continue
             val pairs = il?.optJSONArray(i)?.let { a ->
                 (0 until a.length()).mapNotNull { k ->
-                    var ph = a.getJSONArray(k).getString(0); var pe = a.getJSONArray(k).getString(1)
+                    var ph = a.getJSONArray(k).getString(0); var pe = Israeli.en(a.getJSONArray(k).getString(1))
                     if (c != null && !c.day.ayt) { ph = Minyan.noAyt(ph); pe = Minyan.noAytEn(pe) }
                     if (Minyan.plain(ph).isBlank() && pe.isBlank()) null else html(ph) to html(pe)
                 }
@@ -181,7 +181,7 @@ class SiddurActivity : Activity() {
         if (lines.isEmpty()) return
         if (only == null || only.first == 0) {  // a section taken up again after another keeps its one heading
             headings += items.size
-            items += Item.Heading(s.getString("he"), s.getString("en"))
+            items += Item.Heading(s.getString("he"), Israeli.en(s.getString("en")))
         }
         items += lines
     }

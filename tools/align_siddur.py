@@ -108,6 +108,8 @@ lock = threading.Lock()
 # The lite models answered too often in lockstep (word i with word i): not used, and their answers not kept.
 MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview',
           'gemini-flash-latest']
+# Answers kept from other sources: Claude Haiku, given the same prompt by hand (--take).
+KEPT = MODELS + ['claude-haiku']
 
 
 def block(sid, he, en):
@@ -221,6 +223,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--models', nargs='+', default=MODELS)
     ap.add_argument('--words', type=int, default=1500)
+    ap.add_argument('--no-ask', action='store_true', help='write the assets from the cache, asking no one')
+    ap.add_argument('--take', nargs=3, metavar=('SOURCE', 'INDEX', 'DIR'),
+                    help='take answers made elsewhere: INDEX maps ids to segments, DIR holds {"segments": [...]} files')
     ap.add_argument('--only')
     ap.add_argument('--redo', action='store_true')
     ap.add_argument('--limit', type=int)
@@ -242,7 +247,7 @@ def main():
     key = lambda j: f'{j[3]}\x00{j[4]}'
     # Kept: answers from the full models (a list alone is from before the model was recorded), that pass the check.
     bad = [key(j) for j in jobs if key(j) in cache and (not isinstance(cache[key(j)], dict) or
-           cache[key(j)]['m'] not in MODELS or not plausible(words(j[3]), words(j[4]), cache[key(j)]['c']))]
+           cache[key(j)]['m'] not in KEPT or not plausible(words(j[3]), words(j[4]), cache[key(j)]['c']))]
     bad = set(bad)
     for k in bad: del cache[k]
     if bad: print(f'{len(bad)} cached answers failed the check: asked again', file=sys.stderr)
@@ -254,6 +259,22 @@ def main():
         if cur and size + n > a.words: batches.append(cur); cur, size = [], 0
         cur.append(j); size += n
     if cur: batches.append(cur)
+    if a.take:
+        src, idx, d = a.take
+        index = json.load(open(idx)); n = rej = 0
+        for f in sorted(glob.glob(os.path.join(d, '*.json'))):
+            try: segs = json.load(open(f))['segments']
+            except Exception as e: print(f'  {f}: {e}', file=sys.stderr); continue
+            for x in segs:
+                k = index.get(str(x.get('id')))
+                if k is None or k not in {key(j) for j in jobs}: continue
+                h, e = k.split('\x00')
+                if plausible(words(h), words(e), x.get('chunks')): cache[k] = {'m': src, 'c': x['chunks']}; n += 1
+                else: rej += 1
+        json.dump(cache, open(CACHE, 'w'), ensure_ascii=False)
+        print(f'took {n} answers from {src}; {rej} failed the check', file=sys.stderr)
+        todo = [j for j in todo if key(j) not in cache]
+    if a.no_ask or a.take: batches = []
     print(f'{len(jobs)} segments, {len(todo)} to ask, in {len(batches)} requests', file=sys.stderr)
     queue = list(batches)
     retry = {}

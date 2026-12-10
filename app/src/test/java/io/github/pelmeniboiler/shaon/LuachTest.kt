@@ -96,4 +96,11 @@ class LuachTest {
         // 5788: on Shabbat, 16 October 2027; Sunday is Lema'an Amitach.
         assertEquals(7, Rules.hoshana(day("2027-10-17")))
     }
+
+    /** The English in Israeli pronunciation; other words untouched. */
+    @Test fun israeli() {
+        assertEquals("Blessed are You, Adonai, Adonai's tallit", Israeli.en("Blessed are You, Adonoy, Adonoy's tallis"))
+        assertEquals("on Shabbat, the mitzvot", Israeli.en("on Shabbos, the mitzvos"))
+        assertEquals("this basis of His", Israeli.en("this basis of His"))
+    }
 }

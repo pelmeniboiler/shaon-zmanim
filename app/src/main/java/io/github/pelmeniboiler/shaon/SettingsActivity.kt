@@ -86,7 +86,6 @@ class SettingsActivity : Activity() {
         col.addView(flag("molad", R.string.molad_toggle, s.molad), Ui.full())
         col.addView(flag("quiet", R.string.quiet_toggle, s.quiet), Ui.full())
         col.addView(cycle("havdalah_min", R.string.havdalah_fmt, Prefs.HAVDALAH, s.havdalah), Ui.full())
-        if (s.quiet) col.addView(Ui.text(c, getString(R.string.quiet_note), 14f))
         col.addView(flag("announce", R.string.announce_toggle, s.announce), Ui.full())
 
         col.addView(Ui.rule(c))
