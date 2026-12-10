@@ -55,7 +55,7 @@
     <string name="havdalah_fmt">עד %1$d דקות אחרי השקיעה</string>
     <string name="exact_off">ההתראות המדויקות כבויות.</string>
     <string name="exact_allow">לאפשר התראות מדויקות</string>
-    <string name="about">זמנים לפי הגר״א. סידור ספרד מספריא: מצודה (CC-BY), תורת אמת (CC-BY-NC). גופנים: Frank Ruhl Libre‏ (OFL), Symbola.</string>
+    <string name="about">זמנים לפי הגר״א. סידור ספרד מספריא: מצודה (CC-BY), תורת אמת (CC-BY-NC). גופנים: Frank Ruhl Libre‏ (OFL), Symbola. שמש: SunCalc‏ (BSD). פרשה: pyluach‏ (MIT). לוח: ריינגולד ודרשוביץ.</string>
     <string name="ch_luach">תעניות וימים</string>
     <string name="announce_toggle">תעניות וימים מיוחדים</string>
     <string name="siddur_settings">סידור</string>

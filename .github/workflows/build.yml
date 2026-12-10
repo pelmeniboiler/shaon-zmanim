@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # APKs only for a release (a v* tag) or when run by hand; a push to main is tested only.
+      APKS: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -19,17 +22,13 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric's Android jars (~150 MB) are downloaded outside Gradle's cache: keep them.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1
       - name: No Name written out
         run: python3 tools/check_names.py
-      - name: Tests
-        run: ./gradlew --no-daemon testDebugUnitTest
-      - name: Screens
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screens
-          path: app/build/screens
-          if-no-files-found: ignore
       - name: Signing key
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -39,7 +38,8 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/shaon.jks"
             echo "SHAON_KEYSTORE=$RUNNER_TEMP/shaon.jks" >> "$GITHUB_ENV"
           fi
-      - name: APK
+      # One Gradle run: the tests and both APKs share its configuration and compiled code.
+      - name: Tests and APKs
         env:
           SHAON_KEYSTORE_PASSWORD: ${{ secrets.SHAON_KEYSTORE_PASSWORD }}
           SHAON_KEY_ALIAS: ${{ secrets.SHAON_KEY_ALIAS }}
@@ -49,20 +49,35 @@ jobs:
             export SHAON_VERSION_NAME="${GITHUB_REF_NAME#v}"
             export SHAON_VERSION_CODE="${{ github.run_number }}"
           fi
-          ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk shaon-zmanim.apk
-      - uses: actions/upload-artifact@v4
+          tasks=testGithubDebugUnitTest
+          [ "$APKS" = true ] && tasks="$tasks assembleGithubRelease assembleStoreRelease"
+          ./gradlew $tasks
+          if [ "$APKS" = true ]; then
+            cp app/build/outputs/apk/github/release/app-github-release.apk shaon-zmanim.apk
+            cp app/build/outputs/apk/store/release/app-store-release.apk shaon-zmanim-store.apk
+          fi
+      - name: Screens
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: shaon-zmanim.apk
-          path: shaon-zmanim.apk
+          name: screens
+          path: app/build/screens
+          if-no-files-found: ignore
+      - if: env.APKS == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: shaon-zmanim*.apk
+      # shaon-zmanim.apk updates itself from these releases; shaon-zmanim-store.apk is the same app
+      # without that, for F-Droid, IzzyOnDroid and Play. A release made on GitHub first gets the APKs
+      # added; otherwise it is made here.
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        # A release made on GitHub first gets the APK added; otherwise it is made here.
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" shaon-zmanim.apk --clobber
+            gh release upload "$GITHUB_REF_NAME" shaon-zmanim.apk shaon-zmanim-store.apk --clobber
           else
-            gh release create "$GITHUB_REF_NAME" shaon-zmanim.apk --title "shaon.zmanim $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" shaon-zmanim.apk shaon-zmanim-store.apk --title "shaon.zmanim $GITHUB_REF_NAME" --generate-notes
           fi

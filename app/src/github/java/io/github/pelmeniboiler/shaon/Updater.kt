@@ -26,20 +26,9 @@ object Updater {
     fun installed(c: Context): String =
         c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0"
 
-    /** "1.10.2" after "1.9": by numbers, part by part. */
-    fun newer(a: String, b: String): Boolean {
-        val x = a.trimStart('v').split('.', '-').map { it.toIntOrNull() ?: 0 }
-        val y = b.trimStart('v').split('.', '-').map { it.toIntOrNull() ?: 0 }
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
-            if (d != 0) return d > 0
-        }
-        return false
-    }
-
     /** The version waiting for the user's tap, or null. */
     fun waiting(c: Context): String? = Prefs.of(c).getString("update_waiting", null)
-        ?.takeIf { newer(it, installed(c)) && file(c).exists() }
+        ?.takeIf { Versions.newer(it, installed(c)) && file(c).exists() }
 
     private fun file(c: Context) = File(c.cacheDir, "update.apk")
 
@@ -57,7 +46,7 @@ object Updater {
                 val rel = JSONObject(get(LATEST).bufferedReader().readText())
                 p.edit().putLong("update_checked", now).apply()
                 val tag = rel.getString("tag_name")
-                if (!newer(tag, installed(app))) return@Thread
+                if (!Versions.newer(tag, installed(app))) return@Thread
                 val assets = rel.getJSONArray("assets")
                 val url = (0 until assets.length()).map { assets.getJSONObject(it) }
                     .firstOrNull { it.getString("name") == APK }?.getString("browser_download_url") ?: return@Thread

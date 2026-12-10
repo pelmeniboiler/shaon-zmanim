@@ -12,11 +12,22 @@ with today's tefilot in an interlinear Siddur Sefard.
 ## Build
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testGithubDebugUnitTest assembleGithubDebug
 ```
 
-A `v*` tag publishes a signed release APK.
+A `v*` release gets two signed APKs: `shaon-zmanim.apk`, which updates itself from these releases, and
+`shaon-zmanim-store.apk`, the same without that, for app stores.
 
-## Licences
+## Credits
 
-Code: LICENSE. Fonts: Frank Ruhl Libre (OFL), Symbola (free). Text: Siddur Sefard from [Sefaria](https://www.sefaria.org): the Metsudah siddur with linear English (CC-BY), and Torat Emet (CC-BY-NC)
+- The clock and its look: [pelmeniboiler.github.io](https://pelmeniboiler.github.io/#zmanim).
+- Sunrise and sunset: the NOAA solar equations as [SunCalc](https://github.com/mourner/suncalc) by Vladimir Agafonkin
+  has them (BSD-2, licenses/SunCalc-BSD.txt).
+- The Hebrew calendar: the arithmetic of Reingold and Dershowitz, *Calendrical Calculations*.
+- The parsha: Irv Bromberg's rules, ported from [pyluach](https://github.com/simlist/pyluach) by MS List (MIT,
+  licenses/pyluach-MIT.txt), which the tests check it against.
+- The siddur: Siddur Sefard from [Sefaria](https://www.sefaria.org): the Metsudah siddur with its linear English,
+  by Avrohom Davis (CC-BY), and Torat Emet (CC-BY-NC). Its English cut into phrases under the Hebrew by Gemini and Claude.
+- Fonts: Frank Ruhl Libre (OFL), Symbola (free).
+
+Code: LICENSE.

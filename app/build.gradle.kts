@@ -36,6 +36,13 @@ android {
             signingConfig = if (ks != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
+    // github: updates itself from the repository's releases. store: for F-Droid, IzzyOnDroid and Play,
+    // which update apps themselves (and forbid apps that do).
+    flavorDimensions += "dist"
+    productFlavors {
+        create("github") { dimension = "dist" }
+        create("store") { dimension = "dist" }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

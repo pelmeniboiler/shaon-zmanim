@@ -105,9 +105,9 @@ class LuachTest {
     }
 
     @Test fun versions() {
-        assertTrue(Updater.newer("v0.2.0", "0.1.0"))
-        assertTrue(Updater.newer("1.10", "1.9.3"))
-        assertFalse(Updater.newer("v0.1.0", "0.1.0"))
-        assertFalse(Updater.newer("0.9", "1.0"))
+        assertTrue(Versions.newer("v0.2.0", "0.1.0"))
+        assertTrue(Versions.newer("1.10", "1.9.3"))
+        assertFalse(Versions.newer("v0.1.0", "0.1.0"))
+        assertFalse(Versions.newer("0.9", "1.0"))
     }
 }

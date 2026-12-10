@@ -55,7 +55,7 @@
     <string name="havdalah_fmt">Until %1$d minutes after shkia</string>
     <string name="exact_off">Exact alarms are off.</string>
     <string name="exact_allow">Allow exact alarms</string>
-    <string name="about">Zmanim by the GRA. Siddur Sefard from Sefaria: Metsudah (CC-BY), Torat Emet (CC-BY-NC). Fonts: Frank Ruhl Libre (OFL), Symbola.</string>
+    <string name="about">Zmanim by the GRA. Siddur Sefard from Sefaria: Metsudah (CC-BY), Torat Emet (CC-BY-NC). Fonts: Frank Ruhl Libre (OFL), Symbola. Sun: SunCalc (BSD). Parsha: pyluach (MIT). Calendar: Reingold and Dershowitz.</string>
     <string name="ch_luach">Fasts and days</string>
     <string name="announce_toggle">Fasts and special days</string>
     <string name="siddur_settings">Siddur</string>
