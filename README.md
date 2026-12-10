@@ -9,8 +9,15 @@ night, with 1080 chalakim to the hour. The dial runs counterclockwise with Hebre
 - **The clock**: the dial, the hour and chalakim, the Hebrew date (the day begins at shkia), netz and shkia,
   the named zmanim (GRA) in sha'ot zmaniyot, and the coming molad. Jerusalem by default, or this device's
   position when asked.
-- **Tefilot**: which one it is time for, and the weekday text of each, **interlinear**: each Hebrew line with
-  its English under it (the EN button turns the English off).
+- **Tefilot**: which one it is time for, and **today's** text of each, Nusach Sefard, **interlinear** where the
+  English is there: each Hebrew line with its English under it (the EN button turns the English off). A luach
+  works out the day (Rosh Chodesh, Chol HaMoed, Chanukah, Purim and Shushan Purim, the fasts and their
+  postponements, the Ten Days, the seasons' words in and out of Israel, the Omer, Tachanun's days) and the
+  siddur shows only what is said: Ya'aleh Veyavo, Al HaNissim, Aneinu, Nachem, the Ten Days' words, morid hatal
+  or mashiv haruach, tal umatar or veten beracha, Hallel whole or half, Musaf, Hoshanot, Avinu Malkeinu,
+  Tachanun or not, the day's psalm, Ledavid in Elul, Atah chonantanu and Havdalah, today's count of the Omer,
+  the Megillah, the Chanukah lights. Settings: praying with a minyan (Kaddish, Kedusha, the Torah reading) or
+  alone, and a woman's morning blessings or a man's. The whole siddur is browsable too.
 - **Notifications**, each a setting:
   - before any of the named zmanim (Netz, Sof Shema, Sof Tefila, Chatzot, Mincha Gedola, Mincha Ketana,
     Plag, Shkia), 0 to 30 minutes ahead;
@@ -18,7 +25,12 @@ night, with 1080 chalakim to the hour. The dial runs counterclockwise with Hebre
   - candle lighting before Shabbat and Yom Tov (40 minutes before shkia in Jerusalem, 18 elsewhere; either can
     be changed), with the molad on erev Shabbat Mevarchim;
   - the clock kept in the notifications, redrawn every hour;
-  - and nothing else on Shabbat and Yom Tov, from candle lighting until a set time after shkia.
+  - the luach's announcements: a fast tomorrow, from when to when (a fast on Yom Rishon is told before
+    Shabbat), and its end; tonight's count of the Omer; the Chanukah lights; what a special day adds to the
+    tefila; tal umatar and mashiv haruach beginning; Erev Pesach's chametz times;
+  - and **nothing at all on Shabbat and Yom Tov**, from candle lighting until a set time after shkia (what the
+    week left on the screen is cleared). What belongs to Motzaei Shabbat (the Omer, the Chanukah lights) comes
+    at havdalah.
 
 ## The house rules it keeps
 
@@ -34,13 +46,16 @@ It is the site's, so it keeps the site's rules:
 
 ## The text
 
-`app/src/main/assets/siddur/` holds Siddur Ashkenaz, weekday, from [Sefaria](https://www.sefaria.org):
-the Hebrew of the Metsudah siddur (1981) and the English of the Metsudah linear siddur by Avrohom Davis,
-both CC-BY. `python3 tools/fetch_siddur.py` fetches them again. The interlinear pairs Sefaria's segments
-line for line; where the two don't line up (Tallit, Tefillin, Sefirat HaOmer, Birkat HaLevana), the
-Hebrew stands alone. Not yet in it: the additions for particular days (Ya'aleh Veyavo, Al HaNissim …), and
-two passages Sefaria doesn't serve in this edition (Mincha's Vidui, Shacharit's prayer for the welfare
-of the people).
+`app/src/main/assets/siddur/` holds Siddur Sefard from [Sefaria](https://www.sefaria.org), what a weekday
+calls for (Shabbat and Yom Tov themselves are left out: the phone is put away): the Hebrew of the Metsudah
+siddur (1981) and the English of the Metsudah linear siddur by Avrohom Davis, both CC-BY, and, for what the
+Metsudah text lacks (Hallel, Musaf, the festivals, the fasts' selichot, the blessings), the Hebrew of Torat Emet,
+**CC-BY-NC**: so the app is and stays non-commercial. `python3 tools/fetch_siddur.py` fetches them again. The
+interlinear pairs Sefaria's segments line for line; where the two don't line up, the Hebrew stands alone.
+Hallelu-yah is printed as siddurim print it.
+
+The day's rules (`Rules.kt`) name the siddur's lines by number; `RulesTest` checks each still holds the words it
+means (`app/src/test/resources/rule-anchors.txt`), so a refetch that moves a line fails the build.
 
 ## Build
 
@@ -49,8 +64,9 @@ of the people).
 ```
 
 The Android SDK's location goes in `local.properties` (`sdk.dir=…`). Tests: the clock's maths against the
-site's JavaScript (to the millisecond), the calendar (Yom Tov in Israel and outside, Mevarchim, the quiet of
-Shabbat) and every screen drawn to `app/build/screens/`.
+site's JavaScript (to the millisecond), the luach (its calendar agrees with the browser's day for day, 2015–2040;
+fasts, Purim, seasons, Tachanun), the siddur's rules, the quiet of Shabbat, and every screen drawn to
+`app/build/screens/`.
 
 A tag `v*` builds a release APK and publishes it as a GitHub release. It is signed with the key in the
 repository's secrets (`SHAON_KEYSTORE_B64`, `SHAON_KEYSTORE_PASSWORD`, `SHAON_KEY_ALIAS`, `SHAON_KEY_PASSWORD`);
@@ -58,4 +74,4 @@ without them, with the debug key, which installs but can't be updated by a later
 
 ## Licences
 
-The code: see LICENSE. The fonts: SIL OFL (`licenses/`). The siddur text: CC-BY, as above.
+The code: see LICENSE. The fonts: SIL OFL (`licenses/`). The siddur text: CC-BY and CC-BY-NC, as above.

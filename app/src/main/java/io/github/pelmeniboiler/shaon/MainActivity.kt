@@ -155,6 +155,18 @@ class MainActivity : Activity() {
     private fun renderTefilot(n: Zmanim.Now?) {
         tefilot.removeAllViews()
         val now = Tefila.current(n)
+        // What today is, and what it adds: the luach in a line (and tomorrow's fast, if there is one).
+        val place = place()
+        val t = System.currentTimeMillis()
+        val torah = HebrewDate(place).torahDay(t)
+        val today = Day(torah, place.israel, place.jerusalem)
+        val s = Prefs.Settings(this)
+        val he = Lang.hebrew()
+        val notes = Rules.notes(Ctx(today, now?.service ?: Service.SHACHARIT, s.minyan, s.woman), he)
+        tefilot.addView(Ui.text(this, notes.joinToString(" · "), 15f).apply { setPadding(0, Ui.dpi(context, 4), 0, Ui.dpi(context, 6)) }, Ui.full())
+        today.next().fast?.let { f ->
+            tefilot.addView(Ui.text(this, (if (he) "מחר: " else "Tomorrow: ") + Announce.fastName(f, he), 15f, bold = true), Ui.full())
+        }
         for (tf in Tefila.entries) {
             val r = Ui.row(this).apply { setPadding(0, Ui.dpi(context, 4), 0, Ui.dpi(context, 4)) }
             val label = Ui.column(this)
@@ -162,10 +174,13 @@ class MainActivity : Activity() {
             label.addView(Ui.text(this, getString(tf.window), 14f))
             r.addView(label, Ui.weight())
             r.addView(Ui.button(this, getString(R.string.open_text), 15f) {
-                startActivity(Intent(this, SiddurActivity::class.java).putExtra("service", tf.asset)); Ui.noTransition(this)
+                startActivity(Intent(this, SiddurActivity::class.java).putExtra("service", tf.service.name)); Ui.noTransition(this)
             }.apply { isSelected = tf == now })
             tefilot.addView(r, Ui.full())
         }
+        tefilot.addView(Ui.button(this, getString(R.string.siddur), 15f) {
+            startActivity(Intent(this, SiddurActivity::class.java)); Ui.noTransition(this)
+        }, Ui.wrap())
     }
 
     private fun showNotice() {
@@ -203,10 +218,10 @@ class MainActivity : Activity() {
 }
 
 /** The three tefilot and their times, GRA, in sha'ot zmaniyot. */
-enum class Tefila(val asset: String, val title: Int, val window: Int) {
-    SHACHARIT("shacharit", R.string.shacharit, R.string.shacharit_window),
-    MINCHA("mincha", R.string.mincha, R.string.mincha_window),
-    MAARIV("maariv", R.string.maariv, R.string.maariv_window);
+enum class Tefila(val service: Service, val title: Int, val window: Int) {
+    SHACHARIT(Service.SHACHARIT, R.string.shacharit, R.string.shacharit_window),
+    MINCHA(Service.MINCHA, R.string.mincha, R.string.mincha_window),
+    MAARIV(Service.MAARIV, R.string.maariv, R.string.maariv_window);
 
     companion object {
         fun current(n: Zmanim.Now?): Tefila? = when {

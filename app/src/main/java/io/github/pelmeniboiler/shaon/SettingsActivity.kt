@@ -60,6 +60,13 @@ class SettingsActivity : Activity() {
         col.addView(flag("molad", R.string.molad_toggle, s.molad), Ui.full())
         col.addView(flag("quiet", R.string.quiet_toggle, s.quiet), Ui.full())
         col.addView(cycle("havdalah_min", R.string.havdalah_fmt, Prefs.HAVDALAH, s.havdalah), Ui.full())
+        if (s.quiet) col.addView(Ui.text(c, getString(R.string.quiet_note), 14f))
+        col.addView(flag("announce", R.string.announce_toggle, s.announce), Ui.full())
+
+        col.addView(Ui.rule(c))
+        col.addView(Ui.text(c, getString(R.string.siddur_settings), 15f, bold = true))
+        col.addView(flag("minyan", R.string.minyan_toggle, s.minyan), Ui.full())
+        col.addView(flag("woman", R.string.woman_toggle, s.woman), Ui.full())
 
         col.addView(Ui.rule(c))
         col.addView(Ui.text(c, getString(R.string.about), 14f).apply { setLineSpacing(0f, 1.1f) })

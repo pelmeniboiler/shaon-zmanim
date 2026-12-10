@@ -12,6 +12,8 @@ sealed class Event(val at: Long) {
     class Hour(at: Long, val hour: Int, val day: Boolean, val chime: Boolean) : Event(at)
     /** Candle lighting before Shabbat or Yom Tov; with the molad if Shabbat is Mevarchim. */
     class Candles(at: Long, val shkia: Long, val shabbat: Boolean, val molad: Zmanim.Molad?, val month: String?) : Event(at)
+    /** The luach's word for the day (Announce). [defer]: in Shabbat's quiet, send it at havdalah if that is the same night. */
+    class Announce(at: Long, val id: Int, val title: String, val text: String, val defer: Boolean) : Event(at)
 }
 
 class Events(private val place: Place, private val s: Prefs.Settings) {
@@ -63,16 +65,22 @@ class Events(private val place: Place, private val s: Prefs.Settings) {
             }
             d = d.plusDays(1)
         }
+        if (s.announce) out += Announce.events(place, s.candleMinutes(place),
+            Instant.ofEpochMilli(from).atZone(zone).toLocalDate().minusDays(1), last)
         if (s.hours || s.ongoing) for (h in Zmanim.hourStarts(from, to, place.lat, place.lon))
             out += Event.Hour(h.at, h.hour, h.day, s.hours)
-        val quiet = if (s.quiet) quietSpans(from, to) else emptyList()
-        return out.filter { it.at in from until to }.mapNotNull { e ->
+        val quiet = if (s.quiet) quietSpans(from - Zmanim.DAY_MS, to) else emptyList()
+        return out.mapNotNull { e ->
+            val span = quiet.firstOrNull { e.at in it }
             when {
-                e is Event.Candles || quiet.none { e.at in it } -> e
+                e is Event.Candles || span == null -> e
                 // On Shabbat and Yom Tov the ongoing clock still turns, silently; nothing else is sent.
                 e is Event.Hour && s.ongoing -> Event.Hour(e.at, e.hour, e.day, false)
+                // Tonight's Omer or Chanukah lights, when tonight is Motzaei Shabbat: at havdalah.
+                e is Event.Announce && e.defer && span.last - e.at < 6 * 3_600_000L ->
+                    Event.Announce(span.last + 60_000L, e.id, e.title, e.text, false)
                 else -> null
             }
-        }.sortedBy { it.at }
+        }.filter { it.at in from until to }.sortedBy { it.at }
     }
 }

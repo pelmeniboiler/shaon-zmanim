@@ -12,6 +12,7 @@ object Notifier {
     private const val CH_HOURS = "hours"
     private const val CH_SHABBAT = "shabbat"
     private const val CH_CLOCK = "clock"
+    private const val CH_LUACH = "luach"
     private const val ID_CLOCK = 1
     private const val ID_CANDLES = 2
     private const val ID_HOUR = 3
@@ -22,6 +23,7 @@ object Notifier {
             NotificationChannel(CH_ZMANIM, c.getString(R.string.ch_zmanim), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CH_HOURS, c.getString(R.string.ch_hours), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CH_SHABBAT, c.getString(R.string.ch_shabbat), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CH_LUACH, c.getString(R.string.ch_luach), NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(CH_CLOCK, c.getString(R.string.ch_clock), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false); setSound(null, null); enableVibration(false)
             },
@@ -56,6 +58,9 @@ object Notifier {
                 nm(c).notify(ID_HOUR, base(c, CH_HOURS).setContentTitle(title)
                     .setContentText(HebrewDate(place).format(e.at + 1000)).setShowWhen(false).build())
             }
+            is Event.Announce -> nm(c).notify(200 + e.id, base(c, CH_LUACH)
+                .setContentTitle(e.title).setContentText(e.text).setStyle(Notification.BigTextStyle().bigText(e.text))
+                .setWhen(e.at).setShowWhen(true).build())
             is Event.Candles -> {
                 val mins = ((e.shkia - e.at) / 60_000).toInt()
                 var text = c.getString(R.string.candles_text, mins)
@@ -66,6 +71,11 @@ object Notifier {
                     .setWhen(e.at).setShowWhen(true).build())
             }
         }
+    }
+
+    fun clearForShabbat(c: Context) {
+        val nm = nm(c)
+        for (n in nm.activeNotifications) if (n.id != ID_CLOCK && n.id != ID_CANDLES) nm.cancel(n.id)
     }
 
     fun moladLine(c: Context, m: Zmanim.Molad, month: String?) =

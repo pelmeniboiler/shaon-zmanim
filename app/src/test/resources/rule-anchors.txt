@@ -1,0 +1,89 @@
+weekday-shacharit/amidah|3|בעשי"ת
+weekday-shacharit/amidah|9|בקיץ
+weekday-shacharit/amidah|11|בחורף
+weekday-shacharit/amidah|15|בעשי"ת
+weekday-shacharit/amidah|19|קדושה
+weekday-shacharit/amidah|32|ימלך
+weekday-shacharit/amidah|35|הקל הקדוש
+weekday-shacharit/amidah|37|המלך הקדוש
+weekday-shacharit/amidah|47|עננו
+weekday-shacharit/amidah|55|בימות החמה
+weekday-shacharit/amidah|57|בימות הגשמים
+weekday-shacharit/amidah|65|אהב צדקה
+weekday-shacharit/amidah|67|המלך המשפט
+weekday-shacharit/amidah|83|בראש חדש
+weekday-shacharit/amidah|85|ראש החדש
+weekday-shacharit/amidah|86|המצות
+weekday-shacharit/amidah|87|הסכות
+weekday-shacharit/amidah|88|זכרנו
+weekday-shacharit/amidah|94|שליח צבור
+weekday-shacharit/amidah|96|על הנסים
+weekday-shacharit/amidah|98|בחנוכה
+weekday-shacharit/amidah|100|בפורים
+weekday-shacharit/amidah|102|ועלכלם
+weekday-shacharit/amidah|103|בעשי"ת
+weekday-shacharit/amidah|107|ברכת כהנים
+weekday-shacharit/amidah|114|אדיר
+weekday-shacharit/amidah|117|בעשי"ת
+weekday-mincha/amidah|47|עננו
+weekday-mincha/amidah|53|בימות החמה
+weekday-mincha/amidah|55|בימות הגשמים
+weekday-mincha/amidah|62|אהב צדקה
+weekday-mincha/amidah|64|המלך המשפט
+weekday-mincha/amidah|71|ולירושלים
+weekday-mincha/amidah|73|נחם
+weekday-mincha/amidah|75|בונה ירושלים
+weekday-mincha/amidah|80|עננו
+weekday-mincha/amidah|85|בראש חדש
+weekday-mincha/amidah|87|ראש החדש
+weekday-mincha/amidah|90|זכרנו
+weekday-mincha/amidah|96|שליח צבור
+weekday-mincha/amidah|100|בחנוכה
+weekday-mincha/amidah|102|בפורים
+weekday-mincha/amidah|105|בעשי"ת
+weekday-mincha/amidah|109|ברכת כהנים
+weekday-mincha/amidah|116|אדיר
+weekday-mincha/amidah|119|בעשי"ת
+weekday-maariv/amidah|21|הקל הקדוש
+weekday-maariv/amidah|23|המלך הקדוש
+weekday-maariv/amidah|27|אתה חוננתנו
+weekday-maariv/amidah|39|בימות החמה
+weekday-maariv/amidah|41|בימות הגשמים
+weekday-maariv/amidah|49|אהב צדקה
+weekday-maariv/amidah|51|המלך המשפט
+weekday-maariv/amidah|65|בראש חדש
+weekday-maariv/amidah|67|ראש החדש
+weekday-maariv/amidah|70|זכרנו
+weekday-maariv/amidah|77|בחנוכה
+weekday-maariv/amidah|79|בפורים
+weekday-maariv/amidah|82|בעשי"ת
+weekday-maariv/amidah|88|בעשי"ת
+weekday-maariv/amidah|103|בארץ ישראל
+weekday-maariv/the-shema|9|קל מלך נאמן
+weekday-maariv/sefirat-haomer|4|יום אחד
+weekday-maariv/sefirat-haomer|52|תשעה וארבעים
+weekday-shacharit/the-shema|18|קל מלך נאמן
+weekday-shacharit/blessings-on-torah|10|שלא עשני אשה
+weekday-shacharit/blessings-on-torah|12|שעשני כרצונו
+weekday-shacharit/blessings-on-torah|20|שעשה לי כל צרכי
+weekday-shacharit/morning-prayer|2|תחנון
+weekday-shacharit/korbanot|24|בראש חודש
+weekday-shacharit/yishtabach|2|בעשרת ימי תשובה
+weekday-shacharit/avinu-malkeinu|4|בעשי"ת
+weekday-shacharit/avinu-malkeinu|6|בתענית
+weekday-shacharit/avinu-malkeinu|22|בעשרת ימי תשובה
+weekday-shacharit/avinu-malkeinu|28|בתענית
+weekday-shacharit/avinu-malkeinu|33|לסליחה
+weekday-shacharit/for-monday-thursday|20|שומר ישראל
+weekday-shacharit/ashrei|3|למנצח
+weekday-shacharit/song-of-the-day|1|בראשון
+weekday-shacharit/song-of-the-day|21|בשישי
+weekday-mincha/tachanun|33|לדוד
+rosh-chodesh/hallel|6|לא לנו
+rosh-chodesh/hallel|9|אהבתי
+rosh-chodesh/hallel|31|עד כאן
+rosh-chodesh/mussaf|21|על הניסים
+weekday-shacharit/torah-reading|1|ארך אפים
+weekday-mincha/amidah|104|ועלכלם
+weekday-maariv/amidah|81|ועלכלם
+rosh-chodesh/mussaf|24|ועל כלם

@@ -36,6 +36,8 @@ object Scheduler {
         val since = maxOf(handled, now - STALE_MS)
         val due = if (since < now + 30_000) events.between(since, now + 30_000) else emptyList()
         for (e in due) Notifier.send(c, e, place)
+        // Shabbat and Yom Tov: what the week left on the screen goes too (the candle lighting stays).
+        if (s.quiet && events.quietAt(now)) Notifier.clearForShabbat(c)
         val until = maxOf(handled, now + 30_000)
         p.edit().putLong("handled_until", until).apply()
         Notifier.ongoing(c, place, s, now)

@@ -11,6 +11,11 @@ PATTERNS = {
     'English': re.compile('\\b' + 'G' + 'od\\b'),
     'Elo-him': re.compile('\\bElo' + 'h(im|eynu|einu)\\b', re.I),
 }
+# Words the rewriting must never touch (Yisrael, goel, ha'eleh, el = to): if one is changed, the rule is too wide.
+STRIP = re.compile('[' + chr(0x0591) + '-' + chr(0x05C7) + ']')
+NOT_NAMES = [chr(0x05D9) + chr(0x05E9) + chr(0x05E8) + chr(0x05E7) + chr(0x05DC),   # Yisrael, mangled
+             chr(0x05D2) + chr(0x05D5) + chr(0x05E7) + chr(0x05DC),                  # goel, mangled
+             chr(0x05D4) + chr(0x05E7) + chr(0x05DC) + chr(0x05D4) + ' ']            # ha'eleh, mangled
 SKIP = {'.git', 'build', '.gradle', '.idea'}
 bad = 0
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +26,11 @@ for d, dirs, files in os.walk(root):
         p = os.path.join(d, f)
         try: s = open(p, encoding='utf-8').read()
         except UnicodeDecodeError: continue
+        plain = STRIP.sub('', s)
+        for w in NOT_NAMES:
+            if w in plain:
+                bad += 1
+                print(f'{os.path.relpath(p, root)}: a word that is not a Name was rewritten: {w.strip()}')
         for name, rx in PATTERNS.items():
             for m in rx.finditer(s):
                 bad += 1

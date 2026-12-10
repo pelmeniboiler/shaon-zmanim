@@ -29,5 +29,11 @@ object Prefs {
         val havdalah get() = p.getInt("havdalah_min", 50)
         val ongoing get() = p.getBoolean("ongoing", false)
         val interlinear get() = p.getBoolean("interlinear", true)
+        /** Fasts, the Omer, Chanukah, Rosh Chodesh, the seasons. */
+        val announce get() = p.getBoolean("announce", true)
+        /** The siddur: with a minyan (Kaddish, Kedusha, the Torah reading) or alone. */
+        val minyan get() = p.getBoolean("minyan", false)
+        /** The siddur: the morning blessings a woman says. */
+        val woman get() = p.getBoolean("woman", true)
     }
 }
