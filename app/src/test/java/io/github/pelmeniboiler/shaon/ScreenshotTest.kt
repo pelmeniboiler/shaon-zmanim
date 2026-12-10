@@ -74,7 +74,7 @@ class ScreenshotTest {
             d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
             d.layout(0, 0, size, size)
             cv.save(); cv.translate((k * size).toFloat(), 0f)
-            cv.drawColor(Ui.paper(app)); cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
+            cv.drawRect(0f, 0f, size.toFloat(), size.toFloat(), android.graphics.Paint().apply { color = Ui.paper(app) }); cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
         }
         File(File("build/screens").apply { mkdirs() }, "dials.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
