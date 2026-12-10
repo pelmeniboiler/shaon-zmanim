@@ -400,13 +400,22 @@ fun iconView(c: Context, k: Icon.Kind, size: Int = 24, color: Int = Ui.ink(c)) =
  * site's checkbox (a 2px square, filled with a cut-out tick when on), then its words.
  */
 class CheckRow(c: Context, label: CharSequence, var checked: Boolean, summary: CharSequence? = null,
-               private val onChange: (Boolean) -> Unit) : LinearLayout(c) {
+               private val radio: Boolean = false, private val onChange: (Boolean) -> Unit) : LinearLayout(c) {
     private val eink = Ui.eink(c)
     private val pal = Ui.pal(c)
     private val mark = object : View(c) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
+            if (radio) {
+                // One of several: a ring, with a dot in it when chosen.
+                val d = Ui.dp(c, 1f)
+                p.color = if (eink) Ui.ink(c) else if (checked) pal.primary else pal.onSurfaceVariant
+                p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d
+                cv.drawCircle(w / 2, h / 2, 9 * d, p)
+                if (checked) { p.style = Paint.Style.FILL; cv.drawCircle(w / 2, h / 2, 5 * d, p) }
+                return
+            }
             if (eink) {
                 val i = Ui.dp(c, 1f); p.strokeWidth = Ui.dp(c, 2f); p.strokeCap = Paint.Cap.SQUARE
                 p.color = Ui.ink(c)
@@ -446,8 +455,8 @@ class CheckRow(c: Context, label: CharSequence, var checked: Boolean, summary: C
         val words = Ui.column(c)
         words.addView(Ui.text(c, label, if (eink) 17f else 16f).apply { setLineSpacing(0f, 1.05f) }, Ui.full())
         if (summary != null) words.addView(Ui.quiet(c, summary), Ui.full())
-        if (eink) {
-            val size = Ui.dpi(c, 22)
+        if (eink || radio) {
+            val size = Ui.dpi(c, if (radio) 24 else 22)
             addView(mark, LayoutParams(size, size).apply { marginEnd = Ui.dpi(c, 14) })
             addView(words, Ui.weight())
         } else {
@@ -455,7 +464,10 @@ class CheckRow(c: Context, label: CharSequence, var checked: Boolean, summary: C
             addView(mark, LayoutParams(Ui.dpi(c, 52), Ui.dpi(c, 32)).apply { marginStart = Ui.dpi(c, 16) })
         }
         Ui.pressable(this)
-        setOnClickListener { checked = !checked; mark.invalidate(); onChange(checked) }
+        setOnClickListener {
+            if (radio && checked) return@setOnClickListener
+            checked = !checked; mark.invalidate(); onChange(checked)
+        }
     }
 
     /** Set without calling back (for choices that exclude each other). */

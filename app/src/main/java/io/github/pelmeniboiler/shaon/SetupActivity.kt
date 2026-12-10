@@ -40,8 +40,8 @@ class SetupActivity : Activity() {
             col.addView(card, Ui.full())
         }
         lateinit var jer: CheckRow
-        val hereRow = CheckRow(c, getString(R.string.setup_here), false) { here = it; jer.set(!it) }
-        jer = CheckRow(c, getString(R.string.setup_jerusalem), true) { here = !it; hereRow.set(!it) }
+        val hereRow = CheckRow(c, getString(R.string.setup_here), false, radio = true) { here = it; jer.set(!it) }
+        jer = CheckRow(c, getString(R.string.setup_jerusalem), true, radio = true) { here = !it; hereRow.set(!it) }
         section(R.string.place_settings, hereRow, jer)
 
         val s = Prefs.Settings(c)
