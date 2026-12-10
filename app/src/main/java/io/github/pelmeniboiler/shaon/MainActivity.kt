@@ -41,13 +41,14 @@ class MainActivity : Activity() {
     private lateinit var foot: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
-        // Everything is redrawn every 20 seconds; the hand and the readouts, as on the site: every frame
+        // Everything is redrawn every 20 seconds; the hand and the readouts, as on the site: every rega
         // in colour, and only with the rest when Android's "Remove animations" is on (e-ink readers, too).
         override fun run() { render(); handler.postDelayed(this, 20_000) }
     }
     private var running = false
     private val frame = object : Runnable {
-        override fun run() { if (!running) return; live(); dial.postOnAnimation(this) }
+        // About a rega (1/76 of a chelek): 40 ms.
+        override fun run() { if (!running) return; live(); handler.postDelayed(this, 40) }
     }
     private fun still() = android.provider.Settings.Global.getFloat(contentResolver,
         android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -137,10 +138,10 @@ class MainActivity : Activity() {
         Scheduler.run(this)
         handler.post(tick)
         running = !still()
-        if (running) dial.postOnAnimation(frame)
+        if (running) handler.postDelayed(frame, 40)
     }
 
-    override fun onPause() { super.onPause(); handler.removeCallbacks(tick); running = false }
+    override fun onPause() { super.onPause(); handler.removeCallbacks(tick); handler.removeCallbacks(frame); running = false }
 
     private fun open(i: Intent) { startActivity(i); Ui.noTransition(this) }
 
