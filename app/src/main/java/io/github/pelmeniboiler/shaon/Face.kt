@@ -141,7 +141,7 @@ object Face {
                 rho > GUILLOCHE -> { gx = -rx * 1.5f; gy = -ry * 1.5f; amt = .8f; extra = .9f }
                 else -> {
                     // The rose engine's waved rays: h = ½·cos(Nθ + A·sin(ωρ)), its slope taken exactly.
-                    val n = 60f; val aa = 1.9f; val w = .3f
+                    val n = 110f; val aa = 1.15f; val w = .52f
                     val th = atan2(y, x)
                     val ph = n * th + aa * sin(w * rho)
                     val s = -.5f * sin(ph) * smooth(3f, 14f, rho)

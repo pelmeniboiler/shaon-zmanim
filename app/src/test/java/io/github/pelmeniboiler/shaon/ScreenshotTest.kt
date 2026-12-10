@@ -110,7 +110,7 @@ class ScreenshotTest {
     }
 
     /** The dial through Jerusalem's sunset and dawn, every 12 minutes: the crepuscule, in two rows. */
-    @Test fun twilight() = sheet("twilight", listOf("2026-12-10T13:40:00Z", "2026-12-10T05:10:00Z").map { start ->
+    @Test fun twilight() = sheet("twilight", listOf("2026-12-10T13:40:00Z", "2026-12-10T03:40:00Z").map { start ->
         (0 until 10).map { java.time.Instant.parse(start).toEpochMilli() + it * 12 * 60_000L } })
 
     @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun twilightNight() = sheet("twilight-night",
