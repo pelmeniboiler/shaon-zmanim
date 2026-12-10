@@ -109,6 +109,29 @@ class ScreenshotTest {
         shoot(v, "main-details")
     }
 
+    /** The dial through Jerusalem's sunset and dawn, every 12 minutes: the crepuscule, in two rows. */
+    @Test fun twilight() = sheet("twilight", listOf("2026-12-10T13:40:00Z", "2026-12-10T05:10:00Z").map { start ->
+        (0 until 10).map { java.time.Instant.parse(start).toEpochMilli() + it * 12 * 60_000L } })
+
+    @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun twilightNight() = sheet("twilight-night",
+        listOf(listOf("2026-12-10T10:00:00Z", "2026-12-10T14:30:00Z", "2026-12-10T15:00:00Z", "2026-12-24T20:00:00Z").map { java.time.Instant.parse(it).toEpochMilli() }))
+
+    private fun sheet(name: String, rows: List<List<Long>>) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val size = 420
+        val sheet = Bitmap.createBitmap(size * rows.maxOf { it.size }, size * rows.size, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(sheet)
+        cv.drawColor(Ui.pal(app).pageTop)
+        for ((j, row) in rows.withIndex()) for ((k, t) in row.withIndex()) {
+            val d = DialView(app)
+            d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon)
+            d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
+            d.layout(0, 0, size, size)
+            cv.save(); cv.translate((k * size).toFloat(), (j * size).toFloat()); d.draw(cv); cv.restore()
+        }
+        File(File("build/screens").apply { mkdirs() }, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** The dial at set moments in Jerusalem: the lunisolar wheel through a day and a month. */
     @Test fun dials() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()

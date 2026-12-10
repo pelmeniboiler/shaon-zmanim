@@ -65,6 +65,7 @@ class DialView(c: Context) : View(c) {
     }
 
     override fun onDraw(cv: Canvas) {
+        if (!eink) { watch(cv); return }
         val s = width / 220f
         cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
         if (eink) {
@@ -133,6 +134,40 @@ class DialView(c: Context) : View(c) {
                 fill.color = hand; cv.drawCircle(0f, 0f, 5f, fill)
                 fill.color = face; cv.drawCircle(0f, 0f, 1.8f, fill)
             }
+        }
+        cv.restore()
+    }
+
+    private val col = Face.colors(c)
+    private val bmp = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    /** The modern look: the baked watch face (Face), the sky in its window, the hands over it. */
+    private fun watch(cv: Canvas) {
+        val s = width / 220f
+        cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
+        val n = now
+        val sun = n?.let { Lunisolar.sun(it) } ?: 270.0
+        val phase = Zmanim.moonPhase(t)
+        val cy = Face.AP_CY; val r = Face.AP_R
+        cv.save()
+        cv.clipPath(Path().apply { moveTo(-r, cy); arcTo(RectF(-r, cy - r, r, cy + r), 180f, 180f); close() })
+        Sky.draw(cv, cy, r, sun, Lunisolar.moon(sun), phase, android.os.SystemClock.uptimeMillis())
+        cv.restore()
+        cv.drawBitmap(Face.texture(context, width), null, RectF(-110f, -110f, 110f, 110f), bmp)
+        val light = Sky.light(sun, phase)
+        Face.sheen(cv, light, col)
+        if (n != null) {
+            fill.color = col.accent
+            if (n.period.day) for (z in Zmanim.Zman.entries) {
+                if (z.hours <= 0 || z.hours >= 12) continue
+                val a = ang(z.hours)
+                cv.drawCircle(x(a, 83.3), y(a, 83.3), if (z == Zmanim.Zman.CHATZOT) 1.9f else 1.3f, fill)
+            }
+            val (lx, ly) = Face.SUBS[0]; val (rx, ry) = Face.SUBS[1]
+            Face.subHand(cv, lx, ly, ang(n.chalakim / 1080 * 12), 10f, 1.8f, col)
+            Face.subHand(cv, lx, ly, ang((n.chalakim % 90) / 90 * 12), 16.5f, .8f, col)
+            Face.subHand(cv, rx, ry, ang(n.regaim / 76 * 12), 16.5f, 1f, col)
+            Face.hand(cv, (-n.hourF * 30).toFloat(), light.dirDeg, col)
         }
         cv.restore()
     }

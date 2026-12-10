@@ -5,130 +5,156 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LightingColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The lunisolar aperture's sky, in the modern look: by day a blue that deepens upward (Rayleigh's
- * light, paler at the horizon), the sun with a breathing glow and slowly turning rays, warming to
- * orange as it nears the horizon, and two layers of cloud drifting at their own speeds; by night a
- * dark blue full of stars that turn with the wheel and twinkle a little, the moon lighting the sky
- * around it a pale blue as much as it is full. The two halves meet in a soft terminator.
+ * The lunisolar aperture's sky, in the modern look. One sky, lit by where the sun is: no seam
+ * between a day half and a night half, but the evening as it comes. By day, blue deepening
+ * upward and paling to the horizon, a white glow about the sun. Lower, the golden hour; at the
+ * horizon, the sunset's orange under the sun and rose farther off. Past it, the crepuscule:
+ * opposite the sun the Earth's shadow rises as a slate band under the pink Belt of Venus, while
+ * the glow under the set sun narrows and reddens; then the blue hour, then night, the stars
+ * coming out brightest first, the moon lighting the air around it a pale blue as it fills. The
+ * morning, the same backwards. The clouds take the light of the hour: white, gold underneath,
+ * rose, slate, faintly moonlit.
  *
- * Baked, as games and Shadertoy's cloud scenes do it when they must be cheap: the clouds are
- * fractal noise (Inigo Quilez's fbm, made to tile) and the stars a scatter, each drawn once into a
- * small texture the first time it is needed. Every frame then only samples those textures and a
- * few gradients, all shaders Android runs on the GPU: no noise is computed while it moves.
+ * Baked. The sky is drawn per pixel, but into a small texture (128×64) for each 4° of the sun's
+ * turn, the first time that moment is needed, and kept; a frame crossfades the two nearest. The
+ * clouds (Inigo Quilez's fractal noise, warped, made to tile) and the stars are baked once too.
+ * Each frame only samples textures and draws a few gradients, all on the GPU.
  */
 object Sky {
+    private const val SW = 128; private const val SH = 64; private const val STEP = 4
+    private val frames = arrayOfNulls<Bitmap>(360 / STEP)
     private const val CW = 256; private const val CH = 96
-
-    /** Two cloud layers: white, a little grey beneath (lit from above), their alpha the cloud's density. */
     private val clouds: Array<Bitmap> by lazy { arrayOf(bakeClouds(11, .50f), bakeClouds(29, .56f)) }
-    /** Two star fields, the second for twinkling. */
-    private val stars: Array<Bitmap> by lazy { arrayOf(bakeStars(7, 70), bakeStars(19, 45)) }
+    /** Bright stars, then faint ones: the bright come out first. */
+    private val stars: Array<Bitmap> by lazy { arrayOf(bakeStars(7, 34, 1f), bakeStars(19, 90, .55f)) }
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
 
-    // The sky's colours: day's zenith and horizon, sunset's horizon, night's zenith and horizon, moonlight.
-    private const val ZENITH = 0xFF2F6FD0.toInt(); private const val HORIZON = 0xFFA9D3F5.toInt()
-    private const val DUSK = 0xFFF5A25D.toInt(); private const val DUSK_ZENITH = 0xFF4E6FB0.toInt()
-    private const val NIGHT_TOP = 0xFF050A1A.toInt(); private const val NIGHT_LOW = 0xFF121D38.toInt()
-    private const val MOONLIT = 0xFF1C3263.toInt(); private const val MOONGLOW = 0xFF9DBBFF.toInt()
+    /** The sky's light at the dial: its colour and how strong (for the face's sheen and tint). */
+    class Light(val color: Int, val strength: Float, val dirDeg: Double)
+
+    /** What lights the dial: by day the sun, warm when low; by night, a little, the moon. */
+    fun light(sunDeg: Double, phase: Double): Light {
+        val a = sin(Math.toRadians(sunDeg))
+        val day = smooth(-.12f, .25f, a.toFloat())
+        val golden = exp(-((a - .02) / .16).pow(2)).toFloat()
+        val illum = ((1 - cos(phase * 2 * PI)) / 2).toFloat()
+        val color = Ui.blend(Ui.blend(0xFF9DB6FF.toInt(), 0xFFFFF4DE.toInt(), day), 0xFFFF9A55.toInt(), golden * .8f)
+        return Light(color, day * .9f + (1 - day) * .25f * illum + golden * .2f, if (day > .3f) sunDeg else sunDeg + 180)
+    }
 
     /**
      * The sky in the dome of radius [r] over the horizon at (0, [cy]), already clipped to it: the sun
-     * at [sunDeg] and the moon at [moonDeg] (counterclockwise from the right of the horizon), the moon
-     * at [phase], [ms] a running clock for the motion.
+     * at [sunDeg], the moon at [moonDeg] (counterclockwise from the right of the horizon) and at
+     * [phase], [ms] a running clock for the motion.
      */
     fun draw(cv: Canvas, cy: Float, r: Float, sunDeg: Double, moonDeg: Double, phase: Double, ms: Long) {
+        val deg = Math.floorMod(Math.round(sunDeg * 100), 36000L) / 100.0
+        val box = RectF(-r, cy - r, r, cy)
+        // The sky: the two nearest baked moments, crossfaded.
+        val i = floor(deg / STEP).toInt() % frames.size; val f = ((deg - i * STEP) / STEP).toFloat()
+        fill.alpha = 255; cv.drawBitmap(frame(i), null, box, fill)
+        fill.alpha = (255 * f).toInt(); cv.drawBitmap(frame((i + 1) % frames.size), null, box, fill)
+        fill.alpha = 255
+
         val track = 19.0
         val sa = Math.toRadians(sunDeg); val ma = Math.toRadians(moonDeg)
         val sx = (cos(sa) * track).toFloat(); val sy = cy - (sin(sa) * track).toFloat()
         val mx = (cos(ma) * track).toFloat(); val my = cy - (sin(ma) * track).toFloat()
-        // How low the sun is (1 at the horizon, 0 from 25° up), for the warm light of its rising and setting.
-        val alt = sin(sa)
-        val low = (1 - (alt / sin(Math.toRadians(25.0))).coerceIn(0.0, 1.0)).toFloat()
-        // Below the horizon, the day half still showing is twilight: warm at first, then fading into the night.
-        val dusk = smooth(0f, .6f, (-alt).toFloat()) * .85f
+        val a = sin(sa).toFloat()
+        val day = smooth(-.12f, .25f, a)
+        val golden = exp(-((a - .02f) / .16f).pow(2))
         val t = ms / 1000.0
-        val box = RectF(-r, cy - r, r, cy + 1)
-
-        // Day.
-        fill.shader = LinearGradient(0f, cy - r, 0f, cy, Ui.blend(Ui.blend(ZENITH, DUSK_ZENITH, low * .6f), NIGHT_TOP, dusk),
-            Ui.blend(Ui.blend(HORIZON, DUSK, low * .85f), NIGHT_LOW, dusk * .8f), Shader.TileMode.CLAMP)
-        cv.drawRect(box, fill)
-        sun(cv, sx, sy, low, t)
-        cloudLayer(cv, 1, cy, r, t, 1.1, .55f * (1 - dusk), low)
-        cloudLayer(cv, 0, cy, r, t, 2.0, .9f * (1 - dusk), low)
-
-        // Night, over the half-turn centred on the moon, fading into the day across a narrow band.
         val illum = ((1 - cos(phase * 2 * PI)) / 2).toFloat()
-        cv.saveLayer(box, null)
-        fill.shader = LinearGradient(0f, cy - r, 0f, cy, NIGHT_TOP, Ui.blend(NIGHT_LOW, MOONLIT, illum * .5f), Shader.TileMode.CLAMP)
-        cv.drawRect(box, fill)
-        // The stars turn with the wheel; the second field breathes in and out.
-        fill.shader = null; fill.colorFilter = null
-        cv.save(); cv.rotate(-(moonDeg - 90).toFloat(), 0f, cy)
-        val field = RectF(-2 * r, cy - 2 * r, 2 * r, cy + 2 * r)
-        fill.alpha = (255 * (1 - illum * .35f)).toInt()
-        cv.drawBitmap(stars[0], null, field, fill)
-        fill.alpha = (255 * (1 - illum * .35f) * (.45f + .4f * sin(t * 1.7).toFloat().let { it * it })).toInt()
-        cv.drawBitmap(stars[1], null, field, fill)
-        fill.alpha = 255
-        cv.restore()
-        // Moonlight scattered in the air: a pale blue around the moon, wider and brighter as it fills.
-        val glowR = r * (.55f + .75f * illum)
-        fill.shader = RadialGradient(mx, my, glowR, intArrayOf(Ui.alpha(MOONGLOW, .08f + .34f * illum),
-            Ui.alpha(MOONGLOW, .04f + .12f * illum), 0), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
-        cv.drawCircle(mx, my, glowR, fill)
-        fill.shader = null
-        moon(cv, mx, my, phase, illum)
-        // The terminator: keep the night only on its own side of the line through the horizon's centre.
-        val nx = cos(ma).toFloat(); val ny = -sin(ma).toFloat()
-        mask.shader = LinearGradient(0f, cy, nx * 8f, cy + ny * 8f, 0, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
-        cv.drawRect(box, mask)
-        cv.restore()
-        fill.shader = null
+
+        // The stars, turning with the wheel: the bright ones from sunset's end, the faint ones in full night.
+        val bright = smooth(-.02f, -.3f, a) * (1 - illum * .3f)
+        val faint = smooth(-.2f, -.5f, a) * (1 - illum * .55f)
+        if (bright > 0) {
+            cv.save(); cv.rotate(-(moonDeg - 90).toFloat(), 0f, cy)
+            val field = RectF(-2 * r, cy - 2 * r, 2 * r, cy + 2 * r)
+            val tw = .8f + .2f * sin(t * 1.3).toFloat()
+            fill.alpha = (255 * bright).toInt(); cv.drawBitmap(stars[0], null, field, fill)
+            fill.alpha = (255 * faint * tw).toInt(); cv.drawBitmap(stars[1], null, field, fill)
+            fill.alpha = 255
+            cv.restore()
+        }
+
+        // The moon's light in the air, as it is full and the sky is dark.
+        val night = 1 - day
+        if (night > .02f && my < cy + 6) {
+            val glowR = r * (.55f + .8f * illum)
+            fill.shader = RadialGradient(mx, my, glowR, intArrayOf(Ui.alpha(0xFF9DBBFF.toInt(), (.07f + .32f * illum) * night),
+                Ui.alpha(0xFF9DBBFF.toInt(), (.03f + .11f * illum) * night), 0), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
+            cv.drawCircle(mx, my, glowR, fill); fill.shader = null
+        }
+
+        // The sun, and the clouds in front of it.
+        if (sy < cy + 8) sun(cv, sx, sy, cy, golden, a, t)
+        val cloudTint = cloudLight(a, golden, illum)
+        cloudLayer(cv, 1, cy, r, t, 1.1, .55f * cloudTint.second, cloudTint.first)
+        cloudLayer(cv, 0, cy, r, t, 2.0, .9f * cloudTint.second, cloudTint.first)
+
+        if (night > .02f) moon(cv, mx, my, phase, illum, night)
     }
 
-    /** The sun: a wide glow that breathes (a 6-second cycle, ±5%), faint rays turning once a minute, a bright disc. */
-    private fun sun(cv: Canvas, x: Float, y: Float, low: Float, t: Double) {
-        val warm = Ui.blend(0xFFFFF3C4.toInt(), 0xFFFFB46A.toInt(), low)
-        val glow = 24f * (1 + .05f * sin(t * 2 * PI / 6).toFloat()) * (1 + .4f * low)
-        fill.shader = RadialGradient(x, y, glow, intArrayOf(Ui.alpha(warm, .9f), Ui.alpha(warm, .38f), Ui.alpha(warm, .1f), 0),
-            floatArrayOf(0f, .18f, .5f, 1f), Shader.TileMode.CLAMP)
+    /** The clouds' colour and opacity at this hour. */
+    private fun cloudLight(a: Float, golden: Float, illum: Float): Pair<Int, Float> {
+        val day = smooth(-.12f, .25f, a)
+        val blue = smooth(-.5f, -.1f, a) * (1 - day)
+        var c = 0xFFFFFFFF.toInt()
+        c = Ui.blend(c, 0xFFFFB98A.toInt(), golden * .85f)
+        c = Ui.blend(c, 0xFFE38FA6.toInt(), golden * smooth(.05f, -.12f, a) * .7f)
+        c = Ui.blend(c, 0xFF56628F.toInt(), blue * (1 - golden))
+        c = Ui.blend(c, 0xFF3A4566.toInt(), (1 - day) * (1 - blue) * (1 - golden))
+        val alpha = day + (1 - day) * (blue * .8f + (1 - blue) * (.25f + .35f * illum))
+        return c to alpha.coerceIn(0f, 1f)
+    }
+
+    /** The sun: a glow that breathes, faint rays turning once a minute, a disc; redder and flatter-lit at the horizon. */
+    private fun sun(cv: Canvas, x: Float, y: Float, cy: Float, golden: Float, a: Float, t: Double) {
+        val warm = Ui.blend(0xFFFFF3C4.toInt(), 0xFFFF9A50.toInt(), golden)
+        val glow = 22f * (1 + .05f * sin(t * 2 * PI / 6).toFloat()) * (1 + .5f * golden)
+        val up = smooth(-.08f, .05f, a)
+        fill.shader = RadialGradient(x, y, glow, intArrayOf(Ui.alpha(warm, .85f * (.35f + .65f * up)), Ui.alpha(warm, .32f * (.4f + .6f * up)),
+            Ui.alpha(warm, .08f), 0), floatArrayOf(0f, .18f, .5f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(x, y, glow, fill)
         fill.shader = null
-        fill.style = Paint.Style.STROKE; fill.strokeCap = Paint.Cap.ROUND; fill.strokeWidth = 1.1f
-        fill.color = Ui.alpha(0xFFFFFFFF.toInt(), .35f)
-        val turn = t * 2 * PI / 60
-        for (i in 0 until 12) {
-            val a = turn + i * PI / 6; val long = if (i % 2 == 0) 11.5f else 9.5f
-            cv.drawLine(x + 6.5f * cos(a).toFloat(), y + 6.5f * sin(a).toFloat(), x + long * cos(a).toFloat(), y + long * sin(a).toFloat(), fill)
+        if (up > 0) {
+            fill.style = Paint.Style.STROKE; fill.strokeCap = Paint.Cap.ROUND; fill.strokeWidth = 1.1f
+            fill.color = Ui.alpha(0xFFFFFFFF.toInt(), .3f * up * (1 - golden * .6f))
+            val turn = t * 2 * PI / 60
+            for (i in 0 until 12) {
+                val ang = turn + i * PI / 6; val long = if (i % 2 == 0) 11.5f else 9.5f
+                cv.drawLine(x + 6.5f * cos(ang).toFloat(), y + 6.5f * sin(ang).toFloat(), x + long * cos(ang).toFloat(), y + long * sin(ang).toFloat(), fill)
+            }
+            fill.style = Paint.Style.FILL
         }
-        fill.style = Paint.Style.FILL; fill.color = Color.WHITE
-        fill.shader = RadialGradient(x, y, 4.6f, intArrayOf(Color.WHITE, Color.WHITE, Ui.blend(0xFFFFD873.toInt(), 0xFFFF9A4A.toInt(), low)),
+        fill.color = Color.WHITE
+        val edge = Ui.blend(0xFFFFD873.toInt(), 0xFFFF6A35.toInt(), golden)
+        fill.shader = RadialGradient(x, y, 4.6f, intArrayOf(Ui.blend(Color.WHITE, 0xFFFFE2B0.toInt(), golden), Ui.blend(Color.WHITE, 0xFFFFC88A.toInt(), golden), edge),
             floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(x, y, 4.6f, fill)
         fill.shader = null
     }
 
-    /** A cloud layer, tiled sideways and drifting at [speed] units a second; reddened by a low sun. */
-    private fun cloudLayer(cv: Canvas, k: Int, cy: Float, r: Float, t: Double, speed: Double, alpha: Float, low: Float) {
+    private fun cloudLayer(cv: Canvas, k: Int, cy: Float, r: Float, t: Double, speed: Double, alpha: Float, tint: Int) {
+        if (alpha <= .01f) return
         val b = clouds[k]
         val scale = 2.6f * r / CW * (if (k == 0) 1f else .8f)
         val span = CW * scale
@@ -136,35 +162,94 @@ object Sky {
         fill.shader = BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP).apply {
             setLocalMatrix(Matrix().apply { setScale(scale, scale); postTranslate(-r - off, cy - CH * scale * (if (k == 0) .95f else 1.05f)) })
         }
-        fill.colorFilter = LightingColorFilter(Ui.blend(0xFFFFFFFF.toInt(), 0xFFFFC09A.toInt(), low * .9f), 0)
+        fill.colorFilter = LightingColorFilter(tint, 0)
         fill.alpha = (255 * alpha).toInt()
         cv.drawRect(-r, cy - r, r, cy, fill)
         fill.alpha = 255; fill.colorFilter = null; fill.shader = null
     }
 
-    /** The moon: its lit part (the dial's own phase), pale, with a small halo. */
-    private fun moon(cv: Canvas, x: Float, y: Float, phase: Double, illum: Float) {
-        fill.shader = RadialGradient(x, y, 10f, intArrayOf(Ui.alpha(0xFFE8EEFF.toInt(), .35f * illum + .05f), 0),
-            null, Shader.TileMode.CLAMP)
+    private fun moon(cv: Canvas, x: Float, y: Float, phase: Double, illum: Float, night: Float) {
+        fill.shader = RadialGradient(x, y, 10f, intArrayOf(Ui.alpha(0xFFE8EEFF.toInt(), (.35f * illum + .05f) * night), 0), null, Shader.TileMode.CLAMP)
         cv.drawCircle(x, y, 10f, fill)
         fill.shader = null
-        // The dark part faintly (earthshine), the lit part bright.
-        fill.color = Ui.alpha(0xFF8FA3CF.toInt(), .18f); cv.drawCircle(x, y, 6.5f, fill)
+        fill.color = Ui.alpha(0xFF8FA3CF.toInt(), .18f * night); cv.drawCircle(x, y, 6.5f, fill)
         cv.save(); cv.translate(x, y)
-        fill.color = 0xFFF3F5FF.toInt(); cv.drawPath(Lunisolar.moonPath(phase, 6.5f), fill)
+        fill.color = Ui.alpha(0xFFF3F5FF.toInt(), .35f + .65f * night); cv.drawPath(Lunisolar.moonPath(phase, 6.5f), fill)
         cv.restore()
     }
 
     // The bake.
 
-    private fun hash(x: Int, y: Int, seed: Int): Float {
+    private fun frame(i: Int): Bitmap = frames[i] ?: bakeSky(i * STEP.toDouble()).also { frames[i] = it }
+
+    private fun mix(a: Int, b: Int, t: Float) = Ui.blend(a, b, t.coerceIn(0f, 1f))
+
+    /**
+     * The sky for the sun at [deg]: each pixel's colour from the sun's altitude, the pixel's height
+     * above the horizon and its distance from the sun (sideways, and in all).
+     */
+    private fun bakeSky(deg: Double): Bitmap {
+        val px = IntArray(SW * SH)
+        val track = 19.0 / 30
+        val sa = Math.toRadians(deg)
+        val su = (cos(sa) * track).toFloat(); val se = (sin(sa) * track).toFloat()
+        val a = sin(sa).toFloat()
+        val day = smooth(-.12f, .25f, a)
+        val twi = smooth(-.6f, -.08f, a) * (1 - day)
+        val golden = exp(-((a - .02f) / .16f).pow(2))
+        val dusk = exp(-((a + .1f) / .14f).pow(2))
+        val venus = exp(-((a + .06f) / .1f).pow(2))
+        // The set sun's glow narrows and reddens as it sinks.
+        val sink = smooth(.05f, -.35f, a)
+        val warmNear = mix(0xFFFFC067.toInt(), 0xFFFF6A2E.toInt(), smooth(.18f, -.08f, a))
+        val warmDeep = mix(warmNear, 0xFFB8402E.toInt(), sink)
+        for (yy in 0 until SH) for (xx in 0 until SW) {
+            val u = (xx + .5f) / SW * 2 - 1
+            val e = 1 - (yy + .5f) / SH
+            val dx = u - su; val dy = e - maxOf(se, -.35f)
+            val d = sqrt(dx * dx + dy * dy); val dh = abs(dx)
+            var c = mix(0xFF101B36.toInt(), 0xFF040916.toInt(), e.pow(.5f))
+            c = mix(c, mix(0xFF2D4382.toInt(), 0xFF101F4A.toInt(), e.pow(.6f)), twi)
+            c = mix(c, mix(0xFFA9D3F5.toInt(), 0xFF2D6BD0.toInt(), e.pow(.7f)), day)
+            // The golden hour and the sunset: warm along the horizon, warmest under the sun.
+            val horizon = exp(-e * (3.2f + 3 * sink))
+            val side = exp(-dh * (1.4f + 2.2f * sink))
+            c = mix(c, warmDeep, (golden + dusk * .8f) * horizon * (.3f + .7f * side) * .95f)
+            // Rose higher up, away from the sun.
+            c = mix(c, 0xFFD98FA8.toInt(), (golden * .35f + dusk * .3f) * exp(-e * 1.5f) * (1 - side) * .8f)
+            // Opposite the sun: the Belt of Venus over the Earth's shadow.
+            val far = smooth(.25f, 1.25f, dh)
+            if (venus > .01f && far > 0) {
+                val shadowTop = .1f + .25f * smooth(-.02f, -.2f, a)
+                c = mix(c, 0xFF2E3A68.toInt(), venus * far * (1 - smooth(shadowTop - .05f, shadowTop + .03f, e)) * .85f)
+                val belt = exp(-((e - shadowTop - .11f) / .09f).pow(2))
+                c = mix(c, 0xFFE0A2BC.toInt(), venus * far * belt * .7f)
+            }
+            // About the sun: a white glow by day, golden low down.
+            val halo = exp(-d * 5.5f) * smooth(-.2f, .04f, a)
+            c = mix(c, mix(0xFFFFFBEA.toInt(), 0xFFFFD08A.toInt(), golden), halo * (.55f + .35f * golden))
+            // A little noise, against banding.
+            val n = (hash(xx, yy, 3) - .5f) * 3
+            px[yy * SW + xx] = dither(c, n)
+        }
+        return Bitmap.createBitmap(px, SW, SH, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun dither(c: Int, n: Float): Int {
+        fun ch(s: Int) = ((((c shr s) and 255) + n).toInt().coerceIn(0, 255)) shl s
+        return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
+    }
+
+    fun smooth(a: Float, b: Float, x: Float) = ((x - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+    fun hash(x: Int, y: Int, seed: Int): Float {
         var h = x * 374761393 + y * 668265263 + seed * 144269504
         h = (h xor (h ushr 13)) * 1274126177
         return ((h xor (h ushr 16)) and 0xFFFFFF) / 16777215f
     }
 
     /** Value noise on a lattice that wraps every [px] cells across (so the texture tiles), smoothly interpolated. */
-    private fun noise(x: Float, y: Float, px: Int, seed: Int): Float {
+    fun noise(x: Float, y: Float, px: Int, seed: Int): Float {
         val xi = floor(x).toInt(); val yi = floor(y).toInt()
         val fx = x - xi; val fy = y - yi
         val ux = fx * fx * (3 - 2 * fx); val uy = fy * fy * (3 - 2 * fy)
@@ -174,25 +259,20 @@ object Sky {
     }
 
     /** Fractal noise: five octaves, each twice as fine and half as strong. */
-    private fun fbm(x: Float, y: Float, seed: Int): Float {
+    fun fbm(x: Float, y: Float, seed: Int): Float {
         var v = 0f; var amp = .5f; var f = 1f; var period = 6
         for (o in 0 until 5) { v += amp * noise(x * f, y * f, period, seed + o); amp *= .5f; f *= 2f; period *= 2 }
         return v / .97f
     }
 
-    private fun smooth(a: Float, b: Float, x: Float) = ((x - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-
     private fun bakeClouds(seed: Int, cover: Float): Bitmap {
         val px = IntArray(CW * CH)
         for (y in 0 until CH) for (x in 0 until CW) {
             val u = x / CW.toFloat() * 6; val v = y / CW.toFloat() * 6
-            // A little domain warping, for shapes that billow rather than blot.
             val w = fbm(u + 3.1f, v + 1.7f, seed + 50) - .5f
             val n = fbm(u + w * .8f, v + w * .5f, seed)
-            // Thinner toward the texture's top and bottom edges, so the clamped rows are clear.
             val edge = smooth(0f, .25f, y / CH.toFloat()) * smooth(1f, .7f, y / CH.toFloat())
             val d = smooth(cover, cover + .22f, n) * edge
-            // Lit from above: darker where the cloud is denser just above this point.
             val above = fbm(u + w * .8f, v + w * .5f - .12f, seed)
             val shade = (1f - .22f * smooth(cover, cover + .3f, above)).coerceIn(.72f, 1f)
             val g = (255 * shade).toInt()
@@ -201,19 +281,19 @@ object Sky {
         return Bitmap.createBitmap(px, CW, CH, Bitmap.Config.ARGB_8888)
     }
 
-    private fun bakeStars(seed: Int, n: Int): Bitmap {
+    private fun bakeStars(seed: Int, n: Int, gain: Float): Bitmap {
         val s = 256
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val cv = Canvas(b)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until n) {
             val x = hash(i, 1, seed) * s; val y = hash(i, 2, seed) * s
-            // Fewer near the wheel's centre (the horizon line), none in its corners outside the turn.
             val dx = x - s / 2f; val dy = y - s / 2f
-            if (sqrt(dx * dx + dy * dy) > s / 2f - 3 || abs(dy) < 6 && abs(dx) < 20) continue
-            val m = hash(i, 3, seed); val rad = .7f + 1.3f * m * m
-            val tint = if (hash(i, 4, seed) < .2f) 0xFFFFE6C8.toInt() else if (hash(i, 4, seed) > .85f) 0xFFCFDCFF.toInt() else Color.WHITE
-            p.shader = RadialGradient(x, y, rad * 2.2f, intArrayOf(Ui.alpha(tint, .55f + .45f * m), Ui.alpha(tint, .25f * m), 0),
+            if (sqrt(dx * dx + dy * dy) > s / 2f - 3) continue
+            val m = hash(i, 3, seed) * gain; val rad = .6f + 1.4f * m * m
+            val h = hash(i, 4, seed)
+            val tint = if (h < .2f) 0xFFFFE6C8.toInt() else if (h > .85f) 0xFFCFDCFF.toInt() else Color.WHITE
+            p.shader = RadialGradient(x, y, rad * 2.2f, intArrayOf(Ui.alpha(tint, .45f + .55f * m), Ui.alpha(tint, .22f * m), 0),
                 floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
             cv.drawCircle(x, y, rad * 2.2f, p)
         }
