@@ -24,18 +24,18 @@ import kotlin.math.sqrt
  */
 @TargetApi(33)
 object Plate {
-    private const val SRC = """
+    internal const val SRC = """
 uniform shader g1; uniform shader g2; uniform shader g3; uniform shader g4; uniform shader g5;
 uniform float3 L; uniform float3 F; uniform float3 hl; uniform float3 hc;
 uniform float3 Lu; uniform float3 Lv; uniform float3 Fu; uniform float3 Fv;
 uniform float3 base; uniform float3 metal; uniform float darkMode;
 
 /** A rectangular light seen in direction r: its frame (d toward it, u and v across), half-sizes, how soft its edge. */
-float panel(float3 r, float3 d, float3 u, float3 v, float2 half, float w) {
+float panel(float3 r, float3 d, float3 u, float3 v, float2 hs, float w) {
     float cl = dot(r, d);
     if (cl <= .02) return 0.;
     float2 q = float2(dot(r, u), dot(r, v)) / cl;
-    float2 e = 1. - smoothstep(half - w * .5, half + w, abs(q));
+    float2 e = 1. - smoothstep(hs - w * .5, hs + w, abs(q));
     return e.x * e.y;
 }
 
