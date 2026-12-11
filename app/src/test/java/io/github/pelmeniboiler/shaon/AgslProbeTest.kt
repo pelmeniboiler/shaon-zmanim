@@ -58,6 +58,30 @@ class AgslProbeTest {
         } catch (t: Throwable) {
             report.append("failed: ").append(t.toString()).append('\n')
         }
+        // Through the hardware renderer, as a view's canvas is on a device.
+        try {
+            val s = RuntimeShader(bowl)
+            s.setFloatUniform("size", 256f, 256f)
+            s.setFloatUniform("light", -.4f, -.9f, .8f)
+            val reader = android.media.ImageReader.newInstance(256, 256, android.graphics.PixelFormat.RGBA_8888, 1,
+                android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+            val node = android.graphics.RenderNode("probe").apply { setPosition(0, 0, 256, 256) }
+            val rc = node.beginRecording()
+            rc.drawRect(0f, 0f, 256f, 256f, Paint().apply { shader = s })
+            node.endRecording()
+            val hr = android.graphics.HardwareRenderer()
+            hr.setSurface(reader.surface); hr.setContentRoot(node)
+            hr.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            val img = reader.acquireNextImage()
+            val b = Bitmap.wrapHardwareBuffer(img.hardwareBuffer!!, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
+                .copy(Bitmap.Config.ARGB_8888, false)
+            img.close(); hr.destroy()
+            File(dir, "agsl-probe-hw.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val top = b.getPixel(128, 40); val bottom = b.getPixel(128, 216)
+            report.append("hardware: ran top=%08x bottom=%08x shaded=%s\n".format(top, bottom, top != bottom))
+        } catch (t: Throwable) {
+            report.append("hardware failed: ").append(t.toString()).append('\n')
+        }
         File(dir, "agsl-probe.txt").writeText(report.toString())
         println(report)
     }
