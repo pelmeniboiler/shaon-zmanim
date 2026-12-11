@@ -74,8 +74,8 @@ object Face {
 
     // The geometry, in the dial's units (220 across, the centre at 0, 0, y down; a unit is about 0.18 mm on a 40 mm dial).
     const val R = 104f
-    private const val GUILLOCHE = 66.5f; private const val RING = 81.5f
-    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 3.2f
+    private const val GUILLOCHE = 66.5f; private const val RING = 83f
+    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 4.8f
     /** The lunisolar slot: milled in an arc about the dial's centre, round at its ends, the sky wheel under it. */
     const val SLOT_R0 = 44f; const val SLOT_R1 = 62f; const val SLOT_MID = 53f; const val SLOT_HALF = 9f
     /** The windows: date and month side by side over the centre, the year under it: centre, half-width, half-height. */
@@ -86,7 +86,7 @@ object Face {
     /** The room's light: from above, a little to the left (toward the light, y down). */
     const val LX = -.38f; const val LY = -.925f
     /** The gems: set on the chapter ring at the day's zmanim (in sha'ot zmaniyot, so always at the same places). */
-    private const val GEM_R = 84.4f
+    private const val GEM_R = 85.9f
     private val GEMS: List<Triple<Float, Float, Float>> by lazy {
         Zmanim.Zman.entries.filter { it.hours > 0 && it.hours < 12 }.map {
             val a = ang(it.hours); Triple(x(a, GEM_R), y(a, GEM_R), if (it == Zmanim.Zman.CHATZOT) 2.1f else 1.6f)
@@ -134,8 +134,8 @@ object Face {
         close()
     }
 
-    /** The cup's floor height at [d] from a subdial's centre: half a unit down at the rim, [CUP] more in the middle. */
-    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R)) - .5f
+    /** The cup's floor height at [d] from a subdial's centre: a unit down at the rim (a steep polished step), [CUP] more in the middle: a bowl, as the Speedmaster's counters are sunk and the Marlin Jet's dial is dished. */
+    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R)) - 1f
 
     // The materials.
     private const val M_CENTER = 1; private const val M_RESERVE = 2; private const val M_RING = 3; private const val M_CHAPTER = 4
@@ -262,8 +262,9 @@ object Face {
                         val spec = env(rx, ry, rz, rough, vis) * ao
                         val d2 = 1 + hx * hx + hy * hy
                         val coat = .045f * env(-2 * hx / d2, -2 * hy / d2, 1f, .02f, vis)
-                        val tone = .94f + .08f * crest
-                        for (ch in 0..2) o[ch] = base[ch] * tone * (diff * .72f + spec * .38f) + coat
+                        // The counters' floors a shade greyer than the plate, as their azurage holds less light.
+                        val tone = (.94f + .08f * crest) * (if (m == M_CUP) .88f else 1f)
+                        for (ch in 0..2) o[ch] = base[ch] * tone * (diff * .62f + spec * .34f) + coat
                     } else {
                         // Flinqué: the cut metal shining up through translucent lacquer, the colour deeper where it lies thicker, in the grooves.
                         val shine = env(rx, ry, rz, .28f, vis) * ao
@@ -271,7 +272,7 @@ object Face {
                         val coat = .05f * env(-hx, -hy, 1f, .02f, vis) + .02f
                         for (ch in 0..2) {
                             val tint = Math.pow(base[ch].toDouble().coerceIn(.002, 1.0), depth.toDouble() * .5).toFloat()
-                            o[ch] = metal[ch] * shine * tint * .85f + base[ch] * diff * .25f + coat
+                            o[ch] = (metal[ch] * shine * tint * .85f + base[ch] * diff * .25f) * (if (m == M_CUP) .8f else 1f) + coat
                         }
                     }
                 }
@@ -347,7 +348,7 @@ object Face {
             val ddx = x - sx; val ddy = y - sy; val d = sqrt(ddx * ddx + ddy * ddy)
             if (d >= SUB_R) continue
             val floor = cupH(d)
-            val rim = -(SUB_R - d) / .6f * .5f
+            val rim = -(SUB_R - d) * 2f
             var hh = max(floor, rim); var m = if (rim > floor) M_POLISH else M_CUP
             val top = cupH(SUB_IN) + SUB_TALL
             val bt = subBaton(ddx, ddy)
@@ -460,12 +461,41 @@ object Face {
 
     private var letterPaths: List<Path>? = null
 
-    /** The Hebrew numerals as outlines, set on the raised ring, upright. */
+    /**
+     * The Hebrew numerals as outlines, set on the raised ring, upright: cut heavy (the face's bold,
+     * thickened a little more), and each fitted wholly inside the ring's flat, clear of its
+     * chamfers. An applied piece cannot hang over an edge, so a wide numeral (יא, יב across the
+     * ring at the sides) is cut a little smaller rather than run off it.
+     */
     private fun letters(c: Context): List<Path> = letterPaths ?: run {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.frank(c); textSize = 15.5f; textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.frank(c); textSize = 17.5f; textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+        val thick = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = .8f; strokeJoin = Paint.Join.ROUND }
+        val inner = GUILLOCHE + 2.3f; val outer = RING - .9f; val mid = (inner + outer) / 2
+        val b = RectF()
+        /** The nearest and farthest the outline reaches from the centre (its bounds, taken conservatively). */
+        fun reach(path: Path): FloatArray {
+            path.computeBounds(b, true)
+            val nx = 0f.coerceIn(b.left, b.right); val ny = 0f.coerceIn(b.top, b.bottom)
+            val far = maxOf(hypot(b.left, b.top), hypot(b.right, b.top), hypot(b.left, b.bottom), hypot(b.right, b.bottom))
+            return floatArrayOf(hypot(nx, ny), far)
+        }
         (0 until 12).map { i ->
             val a = ang(i.toDouble())
-            Path().also { p.getTextPath(Zmanim.HOUR_LETTERS[i], 0, Zmanim.HOUR_LETTERS[i].length, x(a, 74.3f), y(a, 74.3f) + 5.4f, it) }
+            val raw = Path().also { p.getTextPath(Zmanim.HOUR_LETTERS[i], 0, Zmanim.HOUR_LETTERS[i].length, 0f, 0f, it) }
+            val path = Path().also { thick.getFillPath(raw, it) }
+            // Centred on its place on the ring, then made to fit across it.
+            path.computeBounds(b, true)
+            path.offset(x(a, mid) - b.centerX(), y(a, mid) - b.centerY())
+            repeat(3) {
+                val r = reach(path)
+                val s = min(1f, (outer - inner) / (r[1] - r[0]))
+                path.computeBounds(b, true)
+                path.transform(Matrix().apply { setScale(s, s, b.centerX(), b.centerY()) })
+                val r2 = reach(path)
+                val shift = mid - (r2[0] + r2[1]) / 2
+                path.offset(x(a, shift), y(a, shift))
+            }
+            path
         }
     }.also { letterPaths = it }
 
@@ -475,7 +505,7 @@ object Face {
         (if (i == 0) listOf(-2.4f, 2.4f) else listOf(0f)).map { o ->
             val nx = -sin(a).toFloat(); val ny = cos(a).toFloat(); val w = 1.75f
             fun p(r: Float, s: Float) = floatArrayOf(x(a, r) + nx * (s + o), y(a, r) + ny * (s + o))
-            val q = listOf(p(87.6f, -w), p(98.6f, -w), p(98.6f, w), p(87.6f, w))
+            val q = listOf(p(89f, -w), p(98.8f, -w), p(98.8f, w), p(89f, w))
             Path().apply { moveTo(q[0][0], q[0][1]); for (j in 1..3) lineTo(q[j][0], q[j][1]); close() }
         }
     }
