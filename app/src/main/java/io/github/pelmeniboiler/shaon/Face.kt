@@ -258,16 +258,19 @@ object Face {
                     val diff = (.5f * ao + 1.05f * ndl * vis + .3f * ndf) * (1 + grain)
                     if (!col.dark) {
                         // Silvered opaline: a fine-grained silver under a thin clear lacquer.
-                        val rough = if (m == M_CUP) .4f else .5f
+                        val rough = if (m == M_CUP) .2f else .5f
                         val spec = env(rx, ry, rz, rough, vis) * ao
                         val d2 = 1 + hx * hx + hy * hy
                         val coat = .045f * env(-2 * hx / d2, -2 * hy / d2, 1f, .02f, vis)
                         // The counters' floors a shade greyer than the plate, as their azurage holds less light.
                         val tone = (.94f + .08f * crest) * (if (m == M_CUP) .88f else 1f)
-                        for (ch in 0..2) o[ch] = base[ch] * tone * (diff * .62f + spec * .34f) + coat
+                        // A counter's floor is burnished smoother than the plate: the softbox lies in it as a crescent on the side away
+                        // from the light, the near side falls dark, and the bowl reads as a bowl.
+                        val cup = m == M_CUP; val wd = if (cup) .42f else .62f; val ws = if (cup) .6f else .34f
+                        for (ch in 0..2) o[ch] = base[ch] * tone * (diff * wd + spec * ws) + coat
                     } else {
                         // Flinqué: the cut metal shining up through translucent lacquer, the colour deeper where it lies thicker, in the grooves.
-                        val shine = env(rx, ry, rz, .28f, vis) * ao
+                        val shine = env(rx, ry, rz, if (m == M_CUP) .16f else .28f, vis) * ao
                         val depth = 1.6f + 1.8f * (1 - crest)
                         val coat = .05f * env(-hx, -hy, 1f, .02f, vis) + .02f
                         for (ch in 0..2) {
