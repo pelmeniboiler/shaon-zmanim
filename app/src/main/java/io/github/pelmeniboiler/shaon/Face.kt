@@ -322,7 +322,13 @@ object Face {
         }
         fun mask(a: IntArray) = Bitmap.createBitmap(a, px, px, Bitmap.Config.ARGB_8888).extractAlpha()
         // The slot's glow: its shape, softened far, for the light it throws onto the plate around it.
-        val glow = silhouette(px / 3, max(2, px / 70)) { p, cvs, s -> cvs.save(); cvs.scale(s / 220f, s / 220f); cvs.translate(110f, 110f); cvs.drawPath(slotPath(), p); cvs.restore() }
+        // The slot's glow: its shape softened, the slot itself taken out (the sky is its own light): a halo on the plate about it.
+        val glow = silhouette(px / 2, max(2, px / 120)) { p, cvs, s -> cvs.save(); cvs.scale(s / 220f, s / 220f); cvs.translate(110f, 110f); cvs.drawPath(slotPath(.6f), p); cvs.restore() }
+        Canvas(glow).apply {
+            val s = glow.width
+            scale(s / 220f, s / 220f); translate(110f, 110f)
+            drawPath(slotPath(-.2f), Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        }
         return Baked(key, out, mask(rays), mask(rings), bev.map { mask(it) }, mask(holes), glow.extractAlpha())
     }
 
@@ -493,7 +499,7 @@ object Face {
     fun slotGlow(cv: Canvas, c: Context, size: Int, glow: Int, amount: Float) {
         if (amount < .01f) return
         val bk = baked(c, size)
-        screen.color = Ui.alpha(glow, (.75f * amount).coerceAtMost(1f))
+        screen.color = Ui.alpha(glow, (.6f * amount).coerceAtMost(1f))
         cv.drawBitmap(bk.glow, null, RectF(-110f, -110f, 110f, 110f), screen)
     }
 
@@ -754,6 +760,7 @@ object Face {
             cv.save(); cv.translate(cx - LX * (1.4f + j * .35f), cy - LY * (1.4f + j * .35f)); cv.rotate(deg)
             hp.color = Ui.alpha(0xFF000000.toInt(), (if (col.dark) .3f else .14f)); cv.drawPath(whole, hp); cv.restore()
         }
+        hp.color = 0xFF000000.toInt()
         cv.save(); cv.translate(cx, cy); cv.rotate(deg)
         val r = Math.toRadians(deg.toDouble()); val l = (cos(r).toFloat() * LX + sin(r).toFloat() * LY) * .5f + .5f
         for ((side, f) in listOf(1 to l, -1 to 1 - l)) {

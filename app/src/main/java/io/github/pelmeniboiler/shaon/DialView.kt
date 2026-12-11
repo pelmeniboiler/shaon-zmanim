@@ -212,7 +212,7 @@ class DialView(c: Context) : View(c) {
         val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
         // The sky wheel's own light, spilling out of its slot onto the plate: strong by day, the moon's faint at night.
         val illum = ((1 - cos(phase * 2 * Math.PI)) / 2).toFloat()
-        Face.slotGlow(cv, context, width, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .55f else .8f) + (1 - day) * .12f * illum + warm * .3f)
+        Face.slotGlow(cv, context, width, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .4f else .7f) + (1 - day) * .12f * illum + warm * .3f)
         Face.sheen(cv, context, width, lit, col)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()

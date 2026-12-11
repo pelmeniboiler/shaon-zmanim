@@ -233,7 +233,7 @@ object Sky {
             var c = mix(0xFF101B36.toInt(), 0xFF040916.toInt(), e.pow(.5f))
             c = mix(c, mix(0xFF2D4382.toInt(), 0xFF101F4A.toInt(), e.pow(.6f)), twi)
             // By day the wheel is the brightest thing on the dial: lit from within, pale at the horizon, a clear blue up high.
-            c = mix(c, mix(0xFFF1F8FF.toInt(), 0xFF6AA6F2.toInt(), e.pow(.9f)), day)
+            c = mix(c, mix(0xFFD6EBFF.toInt(), 0xFF3F8CF0.toInt(), e.pow(.75f)), day)
             // The golden hour and the sunset: warm along the horizon, warmest under the sun.
             val horizon = exp(-e * (3.2f + 3 * sink))
             val side = exp(-dh * (1.4f + 2.2f * sink))
