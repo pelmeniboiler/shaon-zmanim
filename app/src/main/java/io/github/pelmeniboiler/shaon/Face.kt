@@ -75,7 +75,7 @@ object Face {
     // The geometry, in the dial's units (220 across, the centre at 0, 0, y down; a unit is about 0.18 mm on a 40 mm dial).
     const val R = 104f
     private const val GUILLOCHE = 66.5f; private const val RING = 83f
-    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 4.8f
+    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 5.5f
     /** The lunisolar slot: milled in an arc about the dial's centre, round at its ends, the sky wheel under it. */
     const val SLOT_R0 = 44f; const val SLOT_R1 = 62f; const val SLOT_MID = 53f; const val SLOT_HALF = 9f
     /** The windows: date and month side by side over the centre, the year under it: centre, half-width, half-height. */
@@ -134,8 +134,8 @@ object Face {
         close()
     }
 
-    /** The cup's floor height at [d] from a subdial's centre: a unit down at the rim (a steep polished step), [CUP] more in the middle: a bowl, as the Speedmaster's counters are sunk and the Marlin Jet's dial is dished. */
-    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R)) - 1f
+    /** The cup's floor height at [d] from a subdial's centre: a unit and a half down at the rim (a steep polished step), [CUP] more in the middle: a bowl, as the Speedmaster's counters are sunk and the Marlin Jet's dial is dished. */
+    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R)) - 1.5f
 
     // The materials.
     private const val M_CENTER = 1; private const val M_RESERVE = 2; private const val M_RING = 3; private const val M_CHAPTER = 4
@@ -416,7 +416,7 @@ object Face {
                 // Azurage: finer circles stamped into the counter, about its own centre.
                 val s = SUBS.minByOrNull { hypot(x - it.first, y - it.second) }!!
                 val dx = x - s.first; val dy = y - s.second; val d = max(.01f, hypot(dx, dy))
-                val dr = -.24f * sin(tau * d / .7f) * smooth(1f, 3f, d)
+                val dr = -.07f * sin(tau * d / .7f) * smooth(1f, 3f, d)
                 o[0] = dx / d * dr; o[1] = dy / d * dr; o[2] = (.5f + .5f * cos(tau * d / .7f)) * smooth(2f, 5f, d)
             }
             M_RING -> { o[2] = .6f }
