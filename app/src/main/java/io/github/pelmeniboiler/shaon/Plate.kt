@@ -148,13 +148,17 @@ half4 main(float2 p) {
     float f0 = mix(darkMode > .5 ? .55 : .5, .9, mirror);
     float Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
     float spec = min(D * Fr / (4. * lh * lh), 24.) * nl;
-    float3 hx = hc * vh * (spec * mix(.45, .2, mirror) + (1. - mirror) * nl * .55 * albedo);
+    float3 hx = hc * vh * (spec * mix(1.1, .35, mirror) + (1. - mirror) * nl * .55 * albedo);
     // The lacquer's clear coat, over the plate's own shape, not the cut's.
     float Dc = ggx(0., 0., max(dot(mn, h), 0.), .12, .12);
     float Fc = .04 + .96 * pow(1. - lh, 5.);
     hx += hc * vh * min(Dc * Fc / (4. * lh * lh), 24.) * max(dot(mn, hl), 0.) * (1. - mirror) * .2;
     // Where the hour's light does not reach, the studio is dimmed a little too: the room is darker on that side.
-    col = col * (.88 + .12 * vh) + hx;
+    // The lamps are near: the dial is brighter on their side, falling off across it.
+    float fall = 1. + .14 * dot(p / 104., normalize(L.xy)) + .1 * dot(p / 104., normalize(hl.xy));
+    // Exposed as a photograph of a watch is, for the highlights: the silver a light grey, so the light on it shows.
+    float expo = darkMode > .5 ? 1. : mix(.84, 1., mirror);
+    col = col * expo * fall * (.88 + .12 * vh) + hx;
 
     return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
 }
