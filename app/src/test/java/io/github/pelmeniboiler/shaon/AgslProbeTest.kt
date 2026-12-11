@@ -25,7 +25,7 @@ class AgslProbeTest {
         half4 main(float2 p) {
             float2 c = (p - size * .5) / (size.x * .45);
             float d2 = dot(c, c);
-            if (d2 > 1.) return half4(.2, .2, .22, 1);
+            if (d2 > 1.) return half4(half(fract(p.x / 64.)), half(size.x / 512.), half(fract(p.y / 64.)), 1);
             // A dish: h = k·d², so its normal leans out toward the centre's rim.
             float k = .35;
             float3 n = normalize(float3(2. * k * c, 1.));
@@ -80,7 +80,7 @@ class AgslProbeTest {
             img.close(); hr.destroy()
             File(dir, "agsl-probe-hw.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val top = b.getPixel(128, 40); val bottom = b.getPixel(128, 216)
-            report.append("hardware: ran top=%08x bottom=%08x shaded=%s\n".format(top, bottom, top != bottom))
+            report.append("hardware: ran top=%08x bottom=%08x shaded=%s c00=%08x c200=%08x\n".format(top, bottom, top != bottom, b.getPixel(0, 0), b.getPixel(200, 100)))
         } catch (t: Throwable) {
             report.append("hardware failed: ").append(t.stackTraceToString().lines().take(8).joinToString("\n")).append('\n')
         }
