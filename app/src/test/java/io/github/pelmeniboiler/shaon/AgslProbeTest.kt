@@ -74,8 +74,9 @@ class AgslProbeTest {
             hr.createRenderRequest().setWaitForPresent(true).syncAndDraw()
             val img = reader.acquireNextImage() ?: error("no image")
             report.append("image: ").append(img.format).append(' ').append(img.hardwareBuffer).append('\n')
-            val b = Bitmap.wrapHardwareBuffer(img.hardwareBuffer!!, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
-                .copy(Bitmap.Config.ARGB_8888, false)
+            val pl = img.planes[0]
+            val b = Bitmap.createBitmap(pl.rowStride / pl.pixelStride, 256, Bitmap.Config.ARGB_8888)
+            b.copyPixelsFromBuffer(pl.buffer.rewind())
             img.close(); hr.destroy()
             File(dir, "agsl-probe-hw.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val top = b.getPixel(128, 40); val bottom = b.getPixel(128, 216)
