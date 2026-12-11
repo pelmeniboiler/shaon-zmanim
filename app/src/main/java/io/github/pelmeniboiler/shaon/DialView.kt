@@ -206,14 +206,14 @@ class DialView(c: Context) : View(c) {
         }
         val day = Sky.smooth(-.12f, .25f, sin(Math.toRadians(sun)).toFloat())
         Face.under(cv, context, width, day)
-        cv.drawBitmap(Face.texture(context, width), null, RectF(-110f, -110f, 110f, 110f), bmp)
         val light = Sky.light(sun, phase)
         val warm = k.scene.flames.coerceAtMost(9) / 9f * night
         val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
+        val shaded = Face.plate(cv, context, width, lit, col, bmp)
         // The sky wheel's own light, spilling out of its slot onto the plate: strong by day, the moon's faint at night.
         val illum = ((1 - cos(phase * 2 * Math.PI)) / 2).toFloat()
         Face.slotGlow(cv, context, width, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .4f else .7f) + (1 - day) * .12f * illum + warm * .3f)
-        Face.sheen(cv, context, width, lit, col)
+        Face.sheen(cv, context, width, lit, col, shaded)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
         Face.gems(cv, col, lit, ms)

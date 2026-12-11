@@ -15,12 +15,33 @@ import java.io.File
 /** Draws each screen to a PNG in build/screens, to look at; asserts nothing beyond that it draws. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h1600dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
 class ScreenshotTest {
+    /**
+     * Draws through the hardware renderer, as a window is drawn on a device (so the dial's shader runs: Robolectric's
+     * own from Android V on), into a bitmap; or, [software], into a bitmap's canvas, as an old phone's fallback is.
+     */
+    private fun gpu(w: Int, h: Int, software: Boolean = false, draw: (Canvas) -> Unit): Bitmap {
+        if (software) return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+        val reader = android.media.ImageReader.newInstance(w, h, android.graphics.PixelFormat.RGBA_8888, 1,
+            android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+        val node = android.graphics.RenderNode("shot").apply { setPosition(0, 0, w, h) }
+        draw(node.beginRecording())
+        node.endRecording()
+        val hr = android.graphics.HardwareRenderer()
+        hr.setSurface(reader.surface); hr.setContentRoot(node)
+        hr.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+        val img = reader.acquireNextImage()
+        val pl = img.planes[0]
+        val b = Bitmap.createBitmap(pl.rowStride / pl.pixelStride, h, Bitmap.Config.ARGB_8888)
+        b.copyPixelsFromBuffer(pl.buffer.rewind())
+        img.close(); hr.destroy(); reader.close()
+        return Bitmap.createBitmap(b, 0, 0, w, h)
+    }
+
     private fun shoot(v: View, name: String) {
         val w = v.width.coerceAtLeast(1); val h = v.height.coerceAtLeast(1)
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
+        val b = gpu(w, h) { v.draw(it) }
         val dir = File("build/screens").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -40,9 +61,8 @@ class ScreenshotTest {
     @Test fun month() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val size = 360; val cols = 6; val n = 30
-        val sheet = Bitmap.createBitmap(size * cols, size * ((n + cols - 1) / cols), Bitmap.Config.ARGB_8888)
-        val cv = Canvas(sheet)
-        cv.drawRect(0f, 0f, sheet.width.toFloat(), sheet.height.toFloat(), android.graphics.Paint().apply { color = Ui.paper(app) })
+        val sheet = gpu(size * cols, size * ((n + cols - 1) / cols)) { cv ->
+        cv.drawColor(Ui.paper(app))
         val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Ui.ink(app); textSize = 26f }
         for (k in 0 until n) {
             val t = java.time.Instant.parse("2026-12-10T19:00:00Z").toEpochMilli() + k * 86_400_000L
@@ -54,6 +74,7 @@ class ScreenshotTest {
             cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
             cv.drawText(java.time.LocalDate.parse("2026-12-10").plusDays(k.toLong()).toString().substring(5) +
                 String.format(" %.2f", Zmanim.moonPhase(t)), (k % cols * size + 8).toFloat(), (k / cols * size + 26).toFloat(), label)
+        }
         }
         File(File("build/screens").apply { mkdirs() }, "month.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -137,12 +158,13 @@ class ScreenshotTest {
     }
     @Test fun scenesSheet() = sheet("scenes", scenes())
     @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun scenesNight() = sheet("scenes-night", scenes())
+    /** As a phone before Android 13 draws them: the studio's light baked, without the shader. */
+    @Test fun scenesSoftware() = sheet("scenes-software", scenes().take(1), software = true)
 
-    private fun sheet(name: String, rows: List<List<Long>>) {
+    private fun sheet(name: String, rows: List<List<Long>>, software: Boolean = false) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val size = 420
-        val sheet = Bitmap.createBitmap(size * rows.maxOf { it.size }, size * rows.size, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(sheet)
+        val sheet = gpu(size * rows.maxOf { it.size }, size * rows.size, software) { cv ->
         cv.drawColor(Ui.pal(app).pageTop)
         for ((j, row) in rows.withIndex()) for ((k, t) in row.withIndex()) {
             val d = DialView(app)
@@ -150,6 +172,7 @@ class ScreenshotTest {
             d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
             d.layout(0, 0, size, size)
             cv.save(); cv.translate((k * size).toFloat(), (j * size).toFloat()); d.draw(cv); cv.restore()
+        }
         }
         File(File("build/screens").apply { mkdirs() }, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -160,8 +183,7 @@ class ScreenshotTest {
         val times = listOf("2026-12-10T05:00:00Z", "2026-12-10T10:00:00Z", "2026-12-10T14:20:00Z",
             "2026-12-17T15:30:00Z", "2026-12-24T20:00:00Z", "2026-12-25T03:00:00Z", "2027-01-01T01:00:00Z")
         val size = 600
-        val sheet = Bitmap.createBitmap(size * times.size, size, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(sheet)
+        val sheet = gpu(size * times.size, size) { cv ->
         for ((k, iso) in times.withIndex()) {
             val t = java.time.Instant.parse(iso).toEpochMilli()
             val d = DialView(app)
@@ -170,6 +192,7 @@ class ScreenshotTest {
             d.layout(0, 0, size, size)
             cv.save(); cv.translate((k * size).toFloat(), 0f)
             cv.drawRect(0f, 0f, size.toFloat(), size.toFloat(), android.graphics.Paint().apply { color = Ui.paper(app) }); cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
+        }
         }
         File(File("build/screens").apply { mkdirs() }, "dials.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

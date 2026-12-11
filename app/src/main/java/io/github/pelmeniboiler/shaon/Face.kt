@@ -93,7 +93,11 @@ object Face {
         }
     }
 
-    private class Baked(val key: String, val plate: Bitmap, val rays: Bitmap, val rings: Bitmap, val bevels: List<Bitmap>, val holes: Bitmap, val glow: Bitmap)
+    private class Baked(val key: String, val plate: Bitmap, val rays: Bitmap, val rings: Bitmap, val bevels: List<Bitmap>, val holes: Bitmap, val glow: Bitmap,
+                        /** What is printed on the plate, and its shadow on the page: over the shaded plate. */
+                        val over: Bitmap,
+                        /** The plate's G-buffer for [Plate]'s shader (Android 13 on): what each place is, not how it looks. */
+                        val gbuf: List<Bitmap>?)
     private var cache: Baked? = null
 
     private fun baked(c: Context, size: Int): Baked {
@@ -105,6 +109,22 @@ object Face {
     }
 
     fun texture(c: Context, size: Int) = baked(c, size).plate
+
+    /**
+     * The plate, lit: by [Plate]'s shader where the canvas runs one (Android 13 on, drawn by the GPU), the studio
+     * and the hour's [light] worked out at each pixel every frame; else the studio's light as baked. True if shaded.
+     */
+    fun plate(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors, paint: Paint): Boolean {
+        val bk = baked(c, size)
+        val g = bk.gbuf
+        if (g != null && android.os.Build.VERSION.SDK_INT >= 33 && cv.isHardwareAccelerated) {
+            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), col.dark)
+            cv.drawBitmap(bk.over, null, RectF(-110f, -110f, 110f, 110f), paint)
+            return true
+        }
+        cv.drawBitmap(bk.plate, null, RectF(-110f, -110f, 110f, 110f), paint)
+        return false
+    }
 
     private fun smooth(a: Float, b: Float, x: Float) = Sky.smooth(a, b, x)
 
@@ -221,6 +241,10 @@ object Face {
         val tau = (2 * PI).toFloat()
         val base = lin(col.base); val metal = lin(col.metal)
         val sm = FloatArray(4); val o = FloatArray(3)
+        // The G-buffer, summed four to a pixel as the light is: the cut's normal (its mean's length tells how much the
+        // grooves within a pixel scatter), the plate's own normal under the cut, the occlusion and the key's shadow, and the finish.
+        val G = 13
+        val gb = if (android.os.Build.VERSION.SDK_INT >= 33) FloatArray(px * px * G) else null
         for (yy in 1 until q - 1) for (xx in 1 until q - 1) {
             val i = yy * q + xx
             val m = mat[i].toInt()
@@ -280,6 +304,24 @@ object Face {
                     }
                 }
             }
+            if (gb != null) {
+                val g0 = oi * G
+                val mirror = m == M_POLISH || m == M_PIECE || m == M_SEAT
+                val ml = sqrt(hx * hx + hy * hy + 1)
+                gb[g0] += nx; gb[g0 + 1] += ny; gb[g0 + 2] += nz
+                gb[g0 + 3] += -hx / ml; gb[g0 + 4] += -hy / ml
+                gb[g0 + 5] += ao; gb[g0 + 6] += vis
+                gb[g0 + 7] += when {
+                    m == M_PIECE -> .1f; mirror -> .04f
+                    col.dark -> if (m == M_CUP) .16f else .28f
+                    else -> if (m == M_CUP) .2f else .5f
+                }
+                gb[g0 + 8] += if (mirror) 1f else 0f
+                gb[g0 + 9] += when (m) { M_CENTER -> 1f; M_CHAPTER -> .8f; M_CUP -> .6f; else -> 0f }
+                gb[g0 + 10] += crest
+                gb[g0 + 11] += when (m) { M_PIECE -> if (col.dark) .3f else .92f; M_POLISH, M_SEAT -> .75f; else -> .6f }
+                gb[g0 + 12] += 1f
+            }
             val a4 = oi * 4
             acc[a4] += .25f; acc[a4 + 1] += o[0] * .25f; acc[a4 + 2] += o[1] * .25f; acc[a4 + 3] += o[2] * .25f
             ra[oi] += sm[3] / 4; ri[oi] += (if (m == M_CHAPTER || m == M_CUP) crest else 0f) / 4
@@ -300,16 +342,39 @@ object Face {
             for (qq in 0..3) bev[qq][oi] = ((bv[qq][oi] * 255).toInt().coerceIn(0, 255) shl 24) or 0xFFFFFF
         }
 
+        val gbuf = gb?.let { gb ->
+            // Four pictures, each channel 0..1 and its alpha the plate's coverage (premultiplied by Android, undone in the shader).
+            val maps = Array(4) { IntArray(px * px) }
+            fun b(v: Float) = (v.coerceIn(0f, 1f) * 255 + .5f).toInt()
+            for (oi in 0 until px * px) {
+                val g0 = oi * G; val cnt = gb[g0 + 12]
+                if (cnt <= 0f) continue
+                val a = b(cnt / 4) shl 24
+                val nx = gb[g0] / cnt; val ny = gb[g0 + 1] / cnt; val nz = gb[g0 + 2] / cnt
+                val len = sqrt(nx * nx + ny * ny + nz * nz)
+                fun px3(r: Float, g: Float, bb: Float) = a or (b(r) shl 16) or (b(g) shl 8) or b(bb)
+                maps[0][oi] = px3(nx * .5f + .5f, ny * .5f + .5f, len)
+                maps[1][oi] = px3(gb[g0 + 3] / cnt * .5f + .5f, gb[g0 + 4] / cnt * .5f + .5f, gb[g0 + 5] / cnt)
+                maps[2][oi] = px3(gb[g0 + 6] / cnt, gb[g0 + 7] / cnt / .6f, gb[g0 + 8] / cnt)
+                maps[3][oi] = px3(gb[g0 + 9] / cnt, gb[g0 + 10] / cnt, gb[g0 + 11] / cnt)
+            }
+            maps.map { Bitmap.createBitmap(it, px, px, Bitmap.Config.ARGB_8888) }
+        }
+
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(out)
+        val over = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out); val co = Canvas(over)
         val ks = px / 220f
         cv.scale(ks, ks); cv.translate(110f, 110f)
+        co.scale(ks, ks); co.translate(110f, 110f)
         // The dial's shadow on the page.
         val shd = silhouette(px / 4, 5) { p, cvs, s -> cvs.drawCircle(s / 2f, s / 2f, s / 2f * R / 110f, p) }
         // (Only outside the dial: through its openings one sees the wheels, not the page.)
-        cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, R - .3f, Path.Direction.CW) })
-        cv.drawBitmap(shd, null, RectF(-110f, -107f, 110f, 113f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 160 else 70 })
-        cv.restore()
+        for (cc in listOf(cv, co)) {
+            cc.save(); cc.clipOutPath(Path().apply { addCircle(0f, 0f, R - .3f, Path.Direction.CW) })
+            cc.drawBitmap(shd, null, RectF(-110f, -107f, 110f, 113f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 160 else 70 })
+            cc.restore()
+        }
         cv.drawBitmap(Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888), null, RectF(-110f, -110f, 110f, 110f), Paint(Paint.FILTER_BITMAP_FLAG))
 
         // Printed: the minutes' track at the edge; the counters' scales on their cups.
@@ -318,14 +383,14 @@ object Face {
             if (j % 6 == 0) continue
             val a = ang(j / 6.0)
             ink.strokeWidth = .5f; ink.alpha = 190
-            cv.drawLine(x(a, 100.6f), y(a, 100.6f), x(a, 102.6f), y(a, 102.6f), ink)
+            for (cc in listOf(cv, co)) cc.drawLine(x(a, 100.6f), y(a, 100.6f), x(a, 102.6f), y(a, 102.6f), ink)
         }
         ink.alpha = 230
         for ((sx, sy) in SUBS) for (j in 0 until 36) {
             if (j % 9 == 0) continue
             val a = ang(j / 3.0); val major = j % 3 == 0
             ink.strokeWidth = if (major) .7f else .35f
-            cv.drawLine(sx + x(a, if (major) 15.2f else 16.6f), sy + y(a, if (major) 15.2f else 16.6f), sx + x(a, 18.3f), sy + y(a, 18.3f), ink)
+            for (cc in listOf(cv, co)) cc.drawLine(sx + x(a, if (major) 15.2f else 16.6f), sy + y(a, if (major) 15.2f else 16.6f), sx + x(a, 18.3f), sy + y(a, 18.3f), ink)
         }
         fun mask(a: IntArray) = Bitmap.createBitmap(a, px, px, Bitmap.Config.ARGB_8888).extractAlpha()
         // The slot's glow: its shape, softened far, for the light it throws onto the plate around it.
@@ -336,7 +401,7 @@ object Face {
             scale(s / 220f, s / 220f); translate(110f, 110f)
             drawPath(slotPath(-.2f), Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
         }
-        return Baked(key, out, mask(rays), mask(rings), bev.map { mask(it) }, mask(holes), glow.extractAlpha())
+        return Baked(key, out, mask(rays), mask(rings), bev.map { mask(it) }, mask(holes), glow.extractAlpha(), over, gbuf)
     }
 
     private fun lin(c: Int) = floatArrayOf(((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f).also { for (i in 0..2) it[i] = it[i] * it[i] }
@@ -545,8 +610,15 @@ object Face {
      * polished slopes facing it (the pieces' bevels, the chamfers, the bezels), the lacquer's
      * broad gloss, and the sky's colour from the slot.
      */
-    fun sheen(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors) {
+    fun sheen(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors, shaded: Boolean = false) {
         val bk = baked(c, size)
+        if (shaded) {
+            // The shader has the grooves, the bevels and the gloss; only the sky's light from the slot is left.
+            hp.shader = RadialGradient(0f, -SLOT_MID, 120f, intArrayOf(Ui.alpha(light.color, .07f * light.strength), 0), null, Shader.TileMode.CLAMP)
+            cv.drawCircle(0f, 0f, R, hp)
+            hp.shader = null
+            return
+        }
         val la = (-light.dirDeg).toFloat()
         val glint = Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .5f), (if (col.dark) .45f else .55f) * light.strength)
         val local = Matrix()
