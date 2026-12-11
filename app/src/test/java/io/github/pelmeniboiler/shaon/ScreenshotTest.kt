@@ -177,6 +177,26 @@ class ScreenshotTest {
         File(File("build/screens").apply { mkdirs() }, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** One moment, the phone tipped five ways: level, away, toward, left, right. The light should swing across the dial. */
+    @Test fun tilts() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val t = java.time.Instant.parse("2026-12-11T09:00:00Z").toEpochMilli()
+        val ways = listOf(0f to 0f, .4f to 0f, -.4f to 0f, 0f to -.4f, 0f to .4f)
+        val size = 420
+        val sheet = gpu(size * ways.size, size) { cv ->
+            cv.drawColor(Ui.pal(app).pageTop)
+            for ((k, w) in ways.withIndex()) {
+                val d = DialView(app)
+                d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
+                d.tilt[0] = w.first; d.tilt[1] = w.second
+                d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
+                d.layout(0, 0, size, size)
+                cv.save(); cv.translate((k * size).toFloat(), 0f); d.draw(cv); cv.restore()
+            }
+        }
+        File(File("build/screens").apply { mkdirs() }, "tilts.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** The dial at set moments in Jerusalem: the lunisolar wheel through a day and a month. */
     @Test fun dials() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()

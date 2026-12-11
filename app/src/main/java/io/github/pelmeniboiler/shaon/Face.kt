@@ -114,11 +114,11 @@ object Face {
      * The plate, lit: by [Plate]'s shader where the canvas runs one (Android 13 on, drawn by the GPU), the studio
      * and the hour's [light] worked out at each pixel every frame; else the studio's light as baked. True if shaded.
      */
-    fun plate(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors, paint: Paint): Boolean {
+    fun plate(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors, paint: Paint, tilt: FloatArray = floatArrayOf(0f, 0f)): Boolean {
         val bk = baked(c, size)
         val g = bk.gbuf
         if (g != null && android.os.Build.VERSION.SDK_INT >= 33 && cv.isHardwareAccelerated) {
-            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), col.dark)
+            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), col.dark, tilt)
             cv.drawBitmap(bk.over, null, RectF(-110f, -110f, 110f, 110f), paint)
             return true
         }
@@ -358,7 +358,14 @@ object Face {
                 maps[2][oi] = px3(gb[g0 + 6] / cnt, gb[g0 + 7] / cnt / .6f, gb[g0 + 8] / cnt)
                 maps[3][oi] = px3(gb[g0 + 9] / cnt, gb[g0 + 10] / cnt, gb[g0 + 11] / cnt)
             }
-            maps.map { Bitmap.createBitmap(it, px, px, Bitmap.Config.ARGB_8888) }
+            // And the heights, opaque everywhere (the openings at their walls' foot), for the hour's shadows.
+            val hm = IntArray(px * px)
+            for (oy in 0 until px) for (ox in 0 until px) {
+                var sum = 0f
+                for (sy in 0..1) for (sx in 0..1) sum += hn[(oy * 2 + sy) * q + ox * 2 + sx]
+                hm[oy * px + ox] = (0xFF shl 24) or (b((sum / 4 + 8f) / 10f) shl 16)
+            }
+            maps.map { Bitmap.createBitmap(it, px, px, Bitmap.Config.ARGB_8888) } + Bitmap.createBitmap(hm, px, px, Bitmap.Config.ARGB_8888)
         }
 
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)

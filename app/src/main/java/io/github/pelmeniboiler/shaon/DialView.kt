@@ -139,6 +139,39 @@ class DialView(c: Context) : View(c) {
     }
 
     private val col = Face.colors(c)
+
+    /**
+     * The phone's tilt, in radians about the dial's x and y axes, from where it has rested the last few seconds: so
+     * turning it in the hand swings the light across the dial as turning a wrist does, and held still it settles.
+     */
+    internal val tilt = floatArrayOf(0f, 0f)
+    private val rest = FloatArray(3); private var rested = false
+    private val gravity = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val g = e.values
+            if (!rested) { g.copyInto(rest, 0, 0, 3); rested = true }
+            for (i in 0..2) rest[i] += (g[i] - rest[i]) * .015f
+            // Device x is the screen's right, y its top: a top tipped away, the light seems to come from lower down.
+            val dx = (g[0] - rest[0]) / 9.81f; val dy = (g[1] - rest[1]) / 9.81f
+            tilt[1] = tilt[1] + ((-dx * 1.4f).coerceIn(-.45f, .45f) - tilt[1]) * .3f
+            tilt[0] = tilt[0] + ((dy * 1.4f).coerceIn(-.45f, .45f) - tilt[0]) * .3f
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (eink || android.os.Build.VERSION.SDK_INT < 33) return
+        val sm = context.getSystemService(android.hardware.SensorManager::class.java) ?: return
+        val s = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+        sm.registerListener(gravity, s, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        context.getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(gravity)
+        rested = false
+    }
     private val bmp = Paint(Paint.FILTER_BITMAP_FLAG)
     /** Where the clock is, for its calendar and what the day is. */
     var place: Place? = null
@@ -209,7 +242,7 @@ class DialView(c: Context) : View(c) {
         val light = Sky.light(sun, phase)
         val warm = k.scene.flames.coerceAtMost(9) / 9f * night
         val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
-        val shaded = Face.plate(cv, context, width, lit, col, bmp)
+        val shaded = Face.plate(cv, context, width, lit, col, bmp, tilt)
         // The sky wheel's own light, spilling out of its slot onto the plate: strong by day, the moon's faint at night.
         val illum = ((1 - cos(phase * 2 * Math.PI)) / 2).toFloat()
         Face.slotGlow(cv, context, width, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .4f else .7f) + (1 - day) * .12f * illum + warm * .3f)
