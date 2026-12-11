@@ -89,7 +89,7 @@ object Face {
     private const val GEM_R = 84.4f
     private val GEMS: List<Triple<Float, Float, Float>> by lazy {
         Zmanim.Zman.entries.filter { it.hours > 0 && it.hours < 12 }.map {
-            val a = ang(it.hours); Triple(x(a, GEM_R), y(a, GEM_R), if (it == Zmanim.Zman.CHATZOT) 1.85f else 1.35f)
+            val a = ang(it.hours); Triple(x(a, GEM_R), y(a, GEM_R), if (it == Zmanim.Zman.CHATZOT) 2.1f else 1.6f)
         }
     }
 
@@ -159,7 +159,7 @@ object Face {
         val fl = rx * F[0] + ry * F[1] + rz * F[2]
         val fill = .9f * smooth(cos(.5f + rough), cos(.3f), fl) / (1 + rough * 2)
         val cam = smooth(.9f - rough * .25f, .997f, rz)
-        return (room + soft * sh + fill) * (1 - .82f * cam)
+        return (room + soft * sh + fill) * (1 - .6f * cam)
     }
 
     private fun bake(c: Context, px: Int, col: Colors, key: String): Baked {
@@ -249,7 +249,7 @@ object Face {
                 when (m) {
                     M_POLISH, M_PIECE -> {
                         // Polished white gold: a mirror of the studio, warm-neutral.
-                        val e = env(rx, ry, rz, if (m == M_PIECE) .06f else .04f, vis) * ao
+                        val e = env(rx, ry, rz, if (m == M_PIECE) .12f else .04f, vis) * ao
                         val f0 = if (m == M_PIECE) .82f else .86f
                         o[0] = f0 * e * .98f; o[1] = f0 * e; o[2] = f0 * e * 1.03f
                     }
@@ -363,7 +363,7 @@ object Face {
             s < 2.6f || rho > GUILLOCHE -> { hh = 0f; m = M_RESERVE }
             else -> { hh = 0f; m = M_CENTER }
         }
-        if (pm > .04f) { val ph = hh + .95f * smooth(.08f, .9f, pm); if (ph > hh) { hh = ph; m = M_PIECE } }
+        if (pm > .04f) { val ph = hh + .95f * smooth(.3f, .72f, pm); if (ph > hh) { hh = ph; m = M_PIECE } }
         g[0] = hh; g[1] = m.toFloat()
     }
 

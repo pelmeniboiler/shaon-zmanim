@@ -112,8 +112,8 @@ object Scene {
         val t = ms / 1000.0
         val e = Env(sunDeg, phase)
         // Along the ground at the slot's inner edge, each standing up from it, toward the sky.
-        val angs = when (items.size) { 1 -> listOf(90f); 2 -> listOf(107f, 73f); else -> listOf(122f, 90f, 58f) }
-        val sc = if (items.size == 1) .62f else .54f
+        val angs = when (items.size) { 1 -> listOf(90f); 2 -> listOf(107f, 73f); else -> listOf(124f, 90f, 56f) }
+        val sc = if (items.size == 1) .78f else .66f
         val r0 = Face.SLOT_R0; val rb = r0 + 2.4f
         val amb = e.ambient
         fun lit(c: Int) = android.graphics.LightingColorFilter(c, 0)
