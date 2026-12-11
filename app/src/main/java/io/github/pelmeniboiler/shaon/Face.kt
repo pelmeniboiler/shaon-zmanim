@@ -302,7 +302,10 @@ object Face {
         cv.scale(ks, ks); cv.translate(110f, 110f)
         // The dial's shadow on the page.
         val shd = silhouette(px / 4, 5) { p, cvs, s -> cvs.drawCircle(s / 2f, s / 2f, s / 2f * R / 110f, p) }
+        // (Only outside the dial: through its openings one sees the wheels, not the page.)
+        cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, R - .3f, Path.Direction.CW) })
         cv.drawBitmap(shd, null, RectF(-110f, -107f, 110f, 113f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = if (col.dark) 160 else 70 })
+        cv.restore()
         cv.drawBitmap(Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888), null, RectF(-110f, -110f, 110f, 110f), Paint(Paint.FILTER_BITMAP_FLAG))
 
         // Printed: the minutes' track at the edge; the counters' scales on their cups.
