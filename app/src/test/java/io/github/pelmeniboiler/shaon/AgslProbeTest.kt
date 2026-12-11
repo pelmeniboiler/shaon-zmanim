@@ -72,7 +72,8 @@ class AgslProbeTest {
             val hr = android.graphics.HardwareRenderer()
             hr.setSurface(reader.surface); hr.setContentRoot(node)
             hr.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-            val img = reader.acquireNextImage()
+            val img = reader.acquireNextImage() ?: error("no image")
+            report.append("image: ").append(img.format).append(' ').append(img.hardwareBuffer).append('\n')
             val b = Bitmap.wrapHardwareBuffer(img.hardwareBuffer!!, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
                 .copy(Bitmap.Config.ARGB_8888, false)
             img.close(); hr.destroy()
@@ -80,7 +81,7 @@ class AgslProbeTest {
             val top = b.getPixel(128, 40); val bottom = b.getPixel(128, 216)
             report.append("hardware: ran top=%08x bottom=%08x shaded=%s\n".format(top, bottom, top != bottom))
         } catch (t: Throwable) {
-            report.append("hardware failed: ").append(t.toString()).append('\n')
+            report.append("hardware failed: ").append(t.stackTraceToString().lines().take(8).joinToString("\n")).append('\n')
         }
         File(dir, "agsl-probe.txt").writeText(report.toString())
         println(report)
