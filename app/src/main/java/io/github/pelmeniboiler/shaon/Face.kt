@@ -319,7 +319,7 @@ object Face {
                 gb[g0 + 8] += if (mirror) 1f else 0f
                 gb[g0 + 9] += when (m) { M_CENTER -> 1f; M_CHAPTER -> .8f; M_CUP -> .6f; else -> 0f }
                 gb[g0 + 10] += crest
-                gb[g0 + 11] += when (m) { M_PIECE -> if (col.dark) .3f else .92f; M_POLISH, M_SEAT -> .75f; else -> .6f }
+                gb[g0 + 11] += when (m) { M_PIECE -> if (col.dark) .15f else .92f; M_POLISH, M_SEAT -> .75f; else -> .6f }
                 gb[g0 + 12] += 1f
             }
             val a4 = oi * 4

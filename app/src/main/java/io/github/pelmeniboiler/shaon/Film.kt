@@ -59,7 +59,9 @@ object Film {
 
     /** A blued facet's colour: met at [deg], lit by [light] (0, facing away from the softbox, to 1, toward it). */
     fun blued(deg: Float, light: Float): Int {
-        val r = rgb(deg); val e = .22f + 1.5f * light * light
+        val r = rgb(deg)
+        // The room's grey on every facet; the softbox mirrored, bright, in the one turned to it (polished steel is a mirror).
+        val e = .3f + 4.2f * light * light * light
         fun ch(v: Float) = (sqrt((v * e).coerceIn(0f, 1f)) * 255).toInt()
         return (0xFF shl 24) or (ch(r[0]) shl 16) or (ch(r[1]) shl 8) or ch(r[2])
     }
