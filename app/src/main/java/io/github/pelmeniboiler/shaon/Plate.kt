@@ -157,7 +157,7 @@ half4 main(float2 p) {
     // The lamps are near: the dial is brighter on their side, falling off across it.
     float fall = 1. + .14 * dot(p / 104., normalize(L.xy)) + .1 * dot(p / 104., normalize(hl.xy));
     // Exposed as a photograph of a watch is, for the highlights: the silver a light grey, so the light on it shows.
-    float expo = darkMode > .5 ? 1. : mix(.84, 1., mirror);
+    float expo = darkMode > .5 ? 1. : mix(.76, 1., mirror);
     col = col * expo * fall * (.88 + .12 * vh) + hx;
 
     return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));

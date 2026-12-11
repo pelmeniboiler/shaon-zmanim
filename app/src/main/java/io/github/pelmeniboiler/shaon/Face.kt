@@ -711,19 +711,26 @@ object Face {
      * (an anti-reflective coating keeps it faint and a little blue); and the light that enters on
      * that side leaves bright at the edge across from it.
      */
-    fun crystal(cv: Canvas, light: Sky.Light, col: Colors) {
+    fun crystal(cv: Canvas, light: Sky.Light, col: Colors, tilt: FloatArray = floatArrayOf(0f, 0f)) {
         val clip = Path().apply { addCircle(0f, 0f, R, Path.Direction.CW) }
         cv.save(); cv.clipPath(clip)
         hp.style = Paint.Style.FILL
         hp.shader = RadialGradient(0f, 0f, R, intArrayOf(0, 0, Ui.alpha(0xFF000000.toInt(), if (col.dark) .28f else .14f)), floatArrayOf(0f, .82f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, R, hp)
-        // The room's window, reflected: an ellipse off toward the light, its edge soft.
-        val wx = LX * 70; val wy = LY * 70
-        cv.save(); cv.rotate(Math.toDegrees(atan2(LY.toDouble(), LX.toDouble())).toFloat() + 90f, wx, wy)
-        hp.shader = RadialGradient(wx, wy + 30f, 95f, intArrayOf(Ui.alpha(0xFFEFF4FF.toInt(), if (col.dark) .09f else .13f), Ui.alpha(0xFFDCE6FF.toInt(), .05f), 0),
-            floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
-        cv.scale(1f, .42f, wx, wy); cv.drawCircle(wx, wy + 30f, 95f, hp)
-        cv.restore()
+        // The room's window, reflected in the crystal: across from the softbox, its four panes and their bars, faint,
+        // tinted as an anti-reflective coat tints what it still reflects; twice, a hair apart (its top face and its
+        // bottom); and moving as the phone is tipped, as a reflection does.
+        val fx = -LX * 52 + tilt[1] * 90; val fy = -LY * 52 - tilt[0] * 90
+        val tint = if (col.dark) 0xFFB9C4FF.toInt() else 0xFFC8B8FF.toInt()
+        for ((k, a0) in listOf(0f to (if (col.dark) .07f else .1f), .9f to (if (col.dark) .03f else .045f))) {
+            cv.save(); cv.translate(fx + k * .5f, fy + k); cv.rotate(Math.toDegrees(atan2(-LY.toDouble(), -LX.toDouble())).toFloat() - 90f)
+            hp.shader = RadialGradient(0f, 0f, 44f, intArrayOf(Ui.alpha(tint, a0), Ui.alpha(tint, a0 * .7f), 0), floatArrayOf(0f, .7f, 1f), Shader.TileMode.CLAMP)
+            for (pane in 0..3) {
+                val px0 = if (pane % 2 == 0) -34f else 1.2f; val py0 = if (pane < 2) -22f else 1.2f
+                cv.drawRoundRect(RectF(px0, py0, px0 + 32.8f, py0 + 20.8f), 1.5f, 1.5f, hp)
+            }
+            cv.restore()
+        }
         hp.shader = null
         // The edge: a dark line where the crystal meets the bezel, and the caustic across from the light.
         hp.style = Paint.Style.STROKE

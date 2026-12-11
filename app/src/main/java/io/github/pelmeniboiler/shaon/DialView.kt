@@ -257,7 +257,7 @@ class DialView(c: Context) : View(c) {
             Face.subHand(cv, rx, ry, ang(n.regaim / 76 * 12), 16.5f, 1f, col)
             Face.hand(cv, (-n.hourF * 30).toFloat(), lx, ly, col)
         }
-        Face.crystal(cv, lit, col)
+        Face.crystal(cv, lit, col, tilt)
         cv.restore()
     }
 
