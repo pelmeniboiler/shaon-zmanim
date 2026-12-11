@@ -113,7 +113,7 @@ object Scene {
         val e = Env(sunDeg, phase)
         val xs = when (items.size) { 1 -> listOf(0f); 2 -> listOf(-11f, 11f); else -> listOf(-15f, 0f, 15f) }
         val sc = if (items.size == 1) 1f else .85f
-        val base = cy - 1.8f
+        val base = cy - 2.6f
         val amb = e.ambient
         fun lit(c: Int) = android.graphics.LightingColorFilter(c, 0)
 
@@ -121,10 +121,10 @@ object Scene {
         val table = items.any { it.kind in setOf(Kind.CANDLES, Kind.CHANUKIAH, Kind.SEDER, Kind.MATZAH, Kind.SHOFAR) }
         val g = if (table) 0xFFF2EEE6.toInt() else if (items.any { it.kind == Kind.BONFIRE }) 0xFF6A5440.toInt() else 0xFF6F8048.toInt()
         val gLit = Ui.blend(amb, Ui.blend(amb, e.key, .5f), e.keyStrength * .5f)
-        fx.shader = LinearGradient(0f, cy - 3.6f, 0f, cy, intArrayOf(mul(Ui.blend(g, amb, .25f), gLit), mul(g, gLit), mul(Ui.blend(g, 0xFF000000.toInt(), .25f), gLit)),
+        fx.shader = LinearGradient(0f, cy - 5f, 0f, cy, intArrayOf(mul(Ui.blend(g, amb, .25f), gLit), mul(g, gLit), mul(Ui.blend(g, 0xFF000000.toInt(), .25f), gLit)),
             floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
-        cv.drawRect(-r, cy - 3.6f, r, cy, fx); fx.shader = null
-        if (table) { fx.color = Ui.alpha(0xFF000000.toInt(), .18f); cv.drawRect(-r, cy - 3.6f, r, cy - 3.3f, fx) }
+        cv.drawRect(-r, cy - 5f, r, cy, fx); fx.shader = null
+        if (table) { fx.color = Ui.alpha(0xFF000000.toInt(), .18f); cv.drawRect(-r, cy - 5f, r, cy - 4.7f, fx) }
 
         // Their shadows on it, away from the key light, its length the height over the light's slope.
         val shadowA = (if (e.day > .05f) e.day * .55f * Sky.smooth(.0f, .08f, e.alt) else .25f * e.illum * e.night)
@@ -132,7 +132,7 @@ object Scene {
             val cot = (kotlin.math.abs(e.kx) / max(.05f, -e.ky)).coerceAtMost(5f)
             val skew = (if (e.kx > 0) 1 else -1) * cot
             for ((k, it) in items.withIndex()) {
-                cv.save(); cv.clipRect(-r, cy - 3.6f, r, cy)
+                cv.save(); cv.clipRect(-r, cy - 5f, r, cy)
                 cv.translate(xs[k], base); cv.scale(sc, sc)
                 cv.concat(android.graphics.Matrix().apply { setValues(floatArrayOf(1f, skew, 0f, 0f, -.16f, 0f, 0f, 0f, 1f)) })
                 // A soft edge: the shadow laid three times, a little apart, as the sun's disc blurs it.
@@ -189,8 +189,8 @@ object Scene {
             // The flames themselves, and what of their light spills on the ground and into the sky.
             for (l in mine) {
                 val (_, _, fb) = flick(t, l.seed)
-                fx.shader = RadialGradient(l.x, 1.8f / sc, 9f, intArrayOf(Ui.alpha(0xFFFFB260.toInt(), .3f * fb * e.night), 0), null, Shader.TileMode.CLAMP)
-                cv.save(); cv.scale(1f, .3f, 0f, 1.8f / sc); cv.drawCircle(l.x, 1.8f / sc, 9f, fx); cv.restore()
+                fx.shader = RadialGradient(l.x, 2.6f / sc, 9f, intArrayOf(Ui.alpha(0xFFFFB260.toInt(), .3f * fb * e.night), 0), null, Shader.TileMode.CLAMP)
+                cv.save(); cv.scale(1f, .3f, 0f, 2.6f / sc); cv.drawCircle(l.x, 2.6f / sc, 9f, fx); cv.restore()
                 fx.shader = null
                 if (l.size > 0) flame(cv, l.x, l.y, l.size, t, l.seed)
                 else lamp(cv, l.x, l.y, t, l.seed)

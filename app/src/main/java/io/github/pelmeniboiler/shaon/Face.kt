@@ -467,6 +467,8 @@ object Face {
     /** The day wheel under its arc: the weekdays around a ring, [pos] the one at the window (fractional while it jumps). */
     fun dayWheel(cv: Canvas, c: Context, pos: Float, col: Colors) {
         cv.save()
+        // Only what shows under its own window at the bottom: the rest of the wheel lies hidden under the plate.
+        cv.clipRect(-DAY_R1 - 2, DAY_R0 * .6f, DAY_R1 + 2, DAY_R1 + 2)
         val mid = (DAY_R0 + DAY_R1) / 2
         cv.clipPath(Path().apply {
             addCircle(0f, 0f, DAY_R1 + 1, Path.Direction.CW); addCircle(0f, 0f, DAY_R0 - 1, Path.Direction.CCW)
