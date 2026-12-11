@@ -17,7 +17,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class AgslProbeTest {
     private val bowl = """
         uniform float2 size;
