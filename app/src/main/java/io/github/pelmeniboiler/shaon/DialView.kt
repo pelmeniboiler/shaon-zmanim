@@ -191,7 +191,7 @@ class DialView(c: Context) : View(c) {
         val k = calendar(t)
         val night = (1 - Sky.smooth(-.15f, .12f, sin(Math.toRadians(sun)).toFloat()))
         cv.save()
-        cv.clipPath(Face.slotPath())
+        cv.clipPath(Face.slotPath(1.2f))
         Sky.draw(cv, Face.SLOT_R0, Face.SLOT_R1, Face.SLOT_MID, .62f, sun, Lunisolar.moon(sun), phase, ms)
         Scene.draw(cv, k.scene, sun, phase, ms)
         cv.restore()
@@ -204,10 +204,15 @@ class DialView(c: Context) : View(c) {
             Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f)
             Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f)
         }
+        val day = Sky.smooth(-.12f, .25f, sin(Math.toRadians(sun)).toFloat())
+        Face.under(cv, context, width, day)
         cv.drawBitmap(Face.texture(context, width), null, RectF(-110f, -110f, 110f, 110f), bmp)
         val light = Sky.light(sun, phase)
         val warm = k.scene.flames.coerceAtMost(9) / 9f * night
         val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
+        // The sky wheel's own light, spilling out of its slot onto the plate: strong by day, the moon's faint at night.
+        val illum = ((1 - cos(phase * 2 * Math.PI)) / 2).toFloat()
+        Face.slotGlow(cv, context, width, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .55f else .8f) + (1 - day) * .12f * illum + warm * .3f)
         Face.sheen(cv, context, width, lit, col)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
