@@ -102,7 +102,7 @@ half4 main(float2 p) {
     float f0 = mix(darkMode > .5 ? .55 : .5, .9, mirror);
     float Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
     float spec = min(D * Fr / (4. * lh * lh), 20.) * nl * ao;
-    float3 hx = hc * (spec * mix(.04, .06, mirror) + (1. - mirror) * nl * ao * .06 * base);
+    float3 hx = hc * (spec * mix(.08, .07, mirror) + (1. - mirror) * nl * ao * .06 * base);
     // The lacquer's clear coat, over the plate's own shape, not the cut's.
     float3 hm = normalize(hl + float3(0., 0., 1.));
     float Dc = ggx(0., 0., max(dot(mn, hm), 0.), .1, .1);

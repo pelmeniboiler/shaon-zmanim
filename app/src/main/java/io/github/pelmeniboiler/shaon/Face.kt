@@ -837,8 +837,10 @@ object Face {
         // Each facet a little brighter toward the tip, where it rises to meet the light.
         for ((side, f) in listOf(1 to l, -1 to 1 - l)) {
             val c0 = Ui.blend(col.handShade, col.handLit, f.coerceIn(0f, 1f))
-            hp.shader = LinearGradient(0f, 16f, 0f, -90f, intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .15f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .12f)),
-                null, Shader.TileMode.CLAMP)
+            // Blued steel's colour from its oxide film, met more steeply toward the tip, where the facets rise.
+            val stops = if (col.dark) intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .15f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .12f))
+                else intArrayOf(Film.blued(14f, f * .85f), Film.blued(26f, f), Film.blued(40f, (f * 1.1f).coerceAtMost(1f)))
+            hp.shader = LinearGradient(0f, 16f, 0f, -90f, stops, null, Shader.TileMode.CLAMP)
             cv.drawPath(dauphine(side), hp)
         }
         hp.shader = null
@@ -873,7 +875,9 @@ object Face {
         val r = Math.toRadians(deg.toDouble()); val l = (cos(r).toFloat() * LX + sin(r).toFloat() * LY) * .5f + .5f
         for ((side, f) in listOf(1 to l, -1 to 1 - l)) {
             val c0 = Ui.blend(col.handShade, col.handLit, f.coerceIn(0f, 1f))
-            hp.shader = LinearGradient(0f, len * .28f, 0f, -len, intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .2f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .15f)), null, Shader.TileMode.CLAMP)
+            val stops = if (col.dark) intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .2f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .15f))
+                else intArrayOf(Film.blued(14f, f * .85f), Film.blued(24f, f), Film.blued(36f, (f * 1.1f).coerceAtMost(1f)))
+            hp.shader = LinearGradient(0f, len * .28f, 0f, -len, stops, null, Shader.TileMode.CLAMP)
             cv.drawPath(half(side), hp)
         }
         hp.shader = null
