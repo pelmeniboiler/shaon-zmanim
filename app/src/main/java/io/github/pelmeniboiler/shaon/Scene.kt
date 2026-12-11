@@ -85,7 +85,7 @@ object Scene {
     class Env(sunDeg: Double, phase: Double) {
         val a = Math.toRadians(sunDeg)
         /** The sun's height: its sine, and where it stands over the window's horizon. */
-        val alt = sin(a).toFloat(); val sx = (cos(a) * 19).toFloat(); val sy = -(sin(a) * 19).toFloat()
+        val alt = sin(a).toFloat(); val sx = (cos(a) * Face.SLOT_MID).toFloat(); val sy = -(sin(a) * Face.SLOT_MID).toFloat()
         val day = Sky.smooth(-.12f, .25f, alt)
         val night = 1 - Sky.smooth(-.15f, .12f, alt)
         val golden = kotlin.math.exp(-((alt - .03f) / .17f).let { it * it })
@@ -106,34 +106,49 @@ object Scene {
      * along the ground away from it, long when it is low; and their own flames, which light
      * them, the ground and the sky around them.
      */
-    fun draw(cv: Canvas, now: Now, cy: Float, r: Float, sunDeg: Double, phase: Double, ms: Long) {
+    fun draw(cv: Canvas, now: Now, sunDeg: Double, phase: Double, ms: Long) {
         val items = now.items.take(3)
         if (items.isEmpty()) return
         val t = ms / 1000.0
         val e = Env(sunDeg, phase)
-        val xs = when (items.size) { 1 -> listOf(0f); 2 -> listOf(-11f, 11f); else -> listOf(-15f, 0f, 15f) }
-        val sc = if (items.size == 1) 1f else .85f
-        val base = cy - 2.6f
+        // Along the ground at the slot's inner edge, each standing up from it, toward the sky.
+        val angs = when (items.size) { 1 -> listOf(90f); 2 -> listOf(107f, 73f); else -> listOf(122f, 90f, 58f) }
+        val sc = if (items.size == 1) .62f else .54f
+        val r0 = Face.SLOT_R0; val rb = r0 + 2.4f
         val amb = e.ambient
         fun lit(c: Int) = android.graphics.LightingColorFilter(c, 0)
+        fun place(k: Int) {
+            val a = Math.toRadians(angs[k].toDouble())
+            cv.translate((cos(a) * rb).toFloat(), -(sin(a) * rb).toFloat()); cv.rotate(90f - angs[k]); cv.scale(sc, sc)
+        }
+        /** The key light as the item at [k] sees it: the way to it, in its own upright frame. */
+        fun toward(k: Int): FloatArray {
+            val a = Math.toRadians(angs[k].toDouble())
+            val vx = e.kx - (cos(a) * rb).toFloat(); val vy = e.ky + (sin(a) * rb).toFloat()
+            val rot = Math.toRadians(90.0 - angs[k]); val c = cos(rot).toFloat(); val sn = sin(rot).toFloat()
+            return floatArrayOf(c * vx + sn * vy, -sn * vx + c * vy)
+        }
 
         // The ground: a cloth on a table for what stands on one, earth for the rest; lit by the sky, a little by the sun.
         val table = items.any { it.kind in setOf(Kind.CANDLES, Kind.CHANUKIAH, Kind.SEDER, Kind.MATZAH, Kind.SHOFAR) }
         val g = if (table) 0xFFF2EEE6.toInt() else if (items.any { it.kind == Kind.BONFIRE }) 0xFF6A5440.toInt() else 0xFF6F8048.toInt()
         val gLit = Ui.blend(amb, Ui.blend(amb, e.key, .5f), e.keyStrength * .5f)
-        fx.shader = LinearGradient(0f, cy - 5f, 0f, cy, intArrayOf(mul(Ui.blend(g, amb, .25f), gLit), mul(g, gLit), mul(Ui.blend(g, 0xFF000000.toInt(), .25f), gLit)),
-            floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
-        cv.drawRect(-r, cy - 5f, r, cy, fx); fx.shader = null
-        if (table) { fx.color = Ui.alpha(0xFF000000.toInt(), .18f); cv.drawRect(-r, cy - 5f, r, cy - 4.7f, fx) }
+        val far = r0 + 4.2f
+        fx.style = Paint.Style.STROKE; fx.strokeWidth = far - r0 + 1
+        fx.shader = RadialGradient(0f, 0f, far, intArrayOf(mul(Ui.blend(g, 0xFF000000.toInt(), .3f), gLit), mul(Ui.blend(g, 0xFF000000.toInt(), .3f), gLit), mul(g, gLit), mul(Ui.blend(g, amb, .3f), gLit)),
+            floatArrayOf(0f, (r0 - 1) / far, (r0 + 2.6f) / far, 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(0f, 0f, (r0 - 1 + far) / 2, fx); fx.shader = null
+        if (table) { fx.strokeWidth = .3f; fx.color = Ui.alpha(0xFF000000.toInt(), .2f); cv.drawCircle(0f, 0f, far, fx) }
+        fx.style = Paint.Style.FILL
 
         // Their shadows on it, away from the key light, its length the height over the light's slope.
         val shadowA = (if (e.day > .05f) e.day * .55f * Sky.smooth(.0f, .08f, e.alt) else .25f * e.illum * e.night)
         if (shadowA > .01f) {
-            val cot = (kotlin.math.abs(e.kx) / max(.05f, -e.ky)).coerceAtMost(5f)
-            val skew = (if (e.kx > 0) 1 else -1) * cot
             for ((k, it) in items.withIndex()) {
-                cv.save(); cv.clipRect(-r, cy - 5f, r, cy)
-                cv.translate(xs[k], base); cv.scale(sc, sc)
+                val v = toward(k)
+                val skew = (if (v[0] > 0) 1 else -1) * (kotlin.math.abs(v[0]) / max(.05f, -v[1])).coerceAtMost(5f)
+                cv.save(); place(k)
+                cv.clipRect(-40f, -1.8f / sc, 40f, 2.4f / sc)
                 cv.concat(android.graphics.Matrix().apply { setValues(floatArrayOf(1f, skew, 0f, 0f, -.16f, 0f, 0f, 0f, 1f)) })
                 // A soft edge: the shadow laid three times, a little apart, as the sun's disc blurs it.
                 for (j in -1..1) {
@@ -149,7 +164,7 @@ object Scene {
 
         lights.clear()
         for ((k, it) in items.withIndex()) {
-            cv.save(); cv.translate(xs[k], base); cv.scale(sc, sc)
+            cv.save(); place(k)
             val from = lights.size
             cv.saveLayer(null, null)
             // The body, in the sky's light (and a haze of it by day, as the air lies between).
@@ -157,8 +172,8 @@ object Scene {
             cv.saveLayer(null, layer); solid = true; item(cv, it, t); solid = false; cv.restore()
             layer.colorFilter = null
             // The key light across it: brighter toward it, shade away from it.
-            val lx = e.kx - xs[k]; val ly = e.ky - (base - cy)
-            val ll = max(1f, kotlin.math.hypot(lx, ly)); val ux = lx / ll; val uy = ly / ll
+            val v = toward(k)
+            val ll = max(1f, kotlin.math.hypot(v[0], v[1])); val ux = v[0] / ll; val uy = v[1] / ll
             fx.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
             fx.shader = LinearGradient(ux * 13, -8 + uy * 13, -ux * 13, -8 - uy * 13,
                 intArrayOf(Ui.alpha(e.key, .55f * e.keyStrength), 0, Ui.alpha(0xFF05070D.toInt(), .45f * e.keyStrength)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
@@ -187,10 +202,11 @@ object Scene {
             lights.subList(from, lights.size).clear(); lights.addAll(mine)
             cv.restore()
             // The flames themselves, and what of their light spills on the ground and into the sky.
+            val pool = 1f / sc
             for (l in mine) {
                 val (_, _, fb) = flick(t, l.seed)
-                fx.shader = RadialGradient(l.x, 2.6f / sc, 9f, intArrayOf(Ui.alpha(0xFFFFB260.toInt(), .3f * fb * e.night), 0), null, Shader.TileMode.CLAMP)
-                cv.save(); cv.scale(1f, .3f, 0f, 2.6f / sc); cv.drawCircle(l.x, 2.6f / sc, 9f, fx); cv.restore()
+                fx.shader = RadialGradient(l.x, pool, 9f, intArrayOf(Ui.alpha(0xFFFFB260.toInt(), .3f * fb * e.night), 0), null, Shader.TileMode.CLAMP)
+                cv.save(); cv.scale(1f, .3f, 0f, pool); cv.drawCircle(l.x, pool, 9f, fx); cv.restore()
                 fx.shader = null
                 if (l.size > 0) flame(cv, l.x, l.y, l.size, t, l.seed)
                 else lamp(cv, l.x, l.y, t, l.seed)

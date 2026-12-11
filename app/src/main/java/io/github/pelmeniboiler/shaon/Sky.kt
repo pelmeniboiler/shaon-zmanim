@@ -63,19 +63,39 @@ object Sky {
      * at [sunDeg], the moon at [moonDeg] (counterclockwise from the right of the horizon) and at
      * [phase], [ms] a running clock for the motion.
      */
-    fun draw(cv: Canvas, cy: Float, r: Float, sunDeg: Double, moonDeg: Double, phase: Double, ms: Long) {
+    /** How far past each end of the slot (in degrees) the sky's texture reaches, to fill its round ends. */
+    private const val ARC_PAD = 22.0
+    private const val MW = 32; private const val MH = 3
+    private val mesh = FloatArray((MW + 1) * (MH + 1) * 2)
+
+    /** The sky's texture bent around the slot: across it, the way along the arc; up it, outward from the ground at [r0] to [r1]. */
+    private fun bend(r0: Float, r1: Float) {
+        for (j in 0..MH) for (i in 0..MW) {
+            val a = Math.toRadians(180 + ARC_PAD - (180 + 2 * ARC_PAD) * i / MW)
+            val rr = r1 - (r1 - r0) * j / MH
+            val k = (j * (MW + 1) + i) * 2
+            mesh[k] = (cos(a) * rr).toFloat(); mesh[k + 1] = -(sin(a) * rr).toFloat()
+        }
+    }
+
+    /**
+     * The sky wheel under the slot (about the dial's centre, from [r0] to [r1], already clipped to
+     * it): the horizon along its inner edge, where the ground is; the sun at [sunDeg] and the
+     * moon at [moonDeg] (counterclockwise from the right) on a track of radius [track], drawn at
+     * [body] their size in the old window; [phase] the moon's, [ms] a running clock.
+     */
+    fun draw(cv: Canvas, r0: Float, r1: Float, track: Float, body: Float, sunDeg: Double, moonDeg: Double, phase: Double, ms: Long) {
         val deg = Math.floorMod(Math.round(sunDeg * 100), 36000L) / 100.0
-        val box = RectF(-r, cy - r, r, cy)
+        bend(r0 - 1, r1 + 1)
         // The sky: the two nearest baked moments, crossfaded.
         val i = floor(deg / STEP).toInt() % frames.size; val f = ((deg - i * STEP) / STEP).toFloat()
-        fill.alpha = 255; cv.drawBitmap(frame(i), null, box, fill)
-        fill.alpha = (255 * f).toInt(); cv.drawBitmap(frame((i + 1) % frames.size), null, box, fill)
+        fill.alpha = 255; cv.drawBitmapMesh(frame(i), MW, MH, mesh, 0, null, 0, fill)
+        fill.alpha = (255 * f).toInt(); cv.drawBitmapMesh(frame((i + 1) % frames.size), MW, MH, mesh, 0, null, 0, fill)
         fill.alpha = 255
 
-        val track = 19.0
         val sa = Math.toRadians(sunDeg); val ma = Math.toRadians(moonDeg)
-        val sx = (cos(sa) * track).toFloat(); val sy = cy - (sin(sa) * track).toFloat()
-        val mx = (cos(ma) * track).toFloat(); val my = cy - (sin(ma) * track).toFloat()
+        val sx = (cos(sa) * track).toFloat(); val sy = -(sin(sa) * track).toFloat()
+        val mx = (cos(ma) * track).toFloat(); val my = -(sin(ma) * track).toFloat()
         val a = sin(sa).toFloat()
         val day = smooth(-.12f, .25f, a)
         val golden = exp(-((a - .02f) / .16f).pow(2))
@@ -86,8 +106,8 @@ object Sky {
         val bright = smooth(-.02f, -.3f, a) * (1 - illum * .3f)
         val faint = smooth(-.2f, -.5f, a) * (1 - illum * .55f)
         if (bright > 0) {
-            cv.save(); cv.rotate(-(moonDeg - 90).toFloat(), 0f, cy)
-            val field = RectF(-2 * r, cy - 2 * r, 2 * r, cy + 2 * r)
+            cv.save(); cv.rotate(-(moonDeg - 90).toFloat())
+            val field = RectF(-r1, -r1, r1, r1)
             val tw = .8f + .2f * sin(t * 1.3).toFloat()
             fill.alpha = (255 * bright).toInt(); cv.drawBitmap(stars[0], null, field, fill)
             fill.alpha = (255 * faint * tw).toInt(); cv.drawBitmap(stars[1], null, field, fill)
@@ -97,20 +117,20 @@ object Sky {
 
         // The moon's light in the air, as it is full and the sky is dark.
         val night = 1 - day
-        if (night > .02f && my < cy + 6) {
-            val glowR = r * (.55f + .8f * illum)
+        if (night > .02f && my < 6) {
+            val glowR = 30f * body * (.55f + .8f * illum)
             fill.shader = RadialGradient(mx, my, glowR, intArrayOf(Ui.alpha(0xFF9DBBFF.toInt(), (.07f + .32f * illum) * night),
                 Ui.alpha(0xFF9DBBFF.toInt(), (.03f + .11f * illum) * night), 0), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
             cv.drawCircle(mx, my, glowR, fill); fill.shader = null
         }
 
         // The sun, and the clouds in front of it.
-        if (sy < cy + 8) sun(cv, sx, sy, cy, golden, a, t)
+        if (sy < 8) { cv.save(); cv.translate(sx, sy); cv.scale(body, body); sun(cv, 0f, 0f, 0f, golden, a, t); cv.restore() }
         val cloudTint = cloudLight(a, golden, illum)
-        cloudLayer(cv, 1, cy, r, t, 1.1, .55f * cloudTint.second, cloudTint.first)
-        cloudLayer(cv, 0, cy, r, t, 2.0, .9f * cloudTint.second, cloudTint.first)
+        cloudLayer(cv, 1, 0f, r1, t, 1.1, .55f * cloudTint.second, cloudTint.first)
+        cloudLayer(cv, 0, 0f, r1, t, 2.0, .9f * cloudTint.second, cloudTint.first)
 
-        if (night > .02f) moon(cv, mx, my, phase, illum, night)
+        if (night > .02f) { cv.save(); cv.translate(mx, my); cv.scale(body, body); moon(cv, 0f, 0f, phase, illum, night); cv.restore() }
     }
 
     /** The clouds' colour and opacity at this hour. */
@@ -190,9 +210,11 @@ object Sky {
      */
     private fun bakeSky(deg: Double): Bitmap {
         val px = IntArray(SW * SH)
-        val track = 19.0 / 30
+        val track = .5
         val sa = Math.toRadians(deg)
-        val su = (cos(sa) * track).toFloat(); val se = (sin(sa) * track).toFloat()
+        // Across the texture, the way along the slot (its left end at -1); up it, the height over the ground at its inner edge.
+        val along = if (deg > 270) deg - 360 else deg
+        val su = (1 - 2 * (along + ARC_PAD) / (180 + 2 * ARC_PAD)).toFloat(); val se = (sin(sa) * track).toFloat()
         val a = sin(sa).toFloat()
         val day = smooth(-.12f, .25f, a)
         val twi = smooth(-.6f, -.08f, a) * (1 - day)

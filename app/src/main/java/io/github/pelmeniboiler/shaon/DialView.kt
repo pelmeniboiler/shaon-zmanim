@@ -188,13 +188,12 @@ class DialView(c: Context) : View(c) {
         val ms = android.os.SystemClock.uptimeMillis()
         val sun = n?.let { Lunisolar.sun(it) } ?: 270.0
         val phase = Zmanim.moonPhase(t)
-        val cy = Face.AP_CY; val r = Face.AP_R
         val k = calendar(t)
         val night = (1 - Sky.smooth(-.15f, .12f, sin(Math.toRadians(sun)).toFloat()))
         cv.save()
-        cv.clipPath(Path().apply { moveTo(-r, cy); arcTo(RectF(-r, cy - r, r, cy + r), 180f, 180f); close() })
-        Sky.draw(cv, cy, r, sun, Lunisolar.moon(sun), phase, ms)
-        Scene.draw(cv, k.scene, cy, r, sun, phase, ms)
+        cv.clipPath(Face.slotPath())
+        Sky.draw(cv, Face.SLOT_R0, Face.SLOT_R1, Face.SLOT_MID, .62f, sun, Lunisolar.moon(sun), phase, ms)
+        Scene.draw(cv, k.scene, sun, phase, ms)
         cv.restore()
         // The wheels, under the plate.
         if (k.day != null) {
@@ -212,14 +211,8 @@ class DialView(c: Context) : View(c) {
         Face.sheen(cv, context, width, lit, col)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
-        Face.appliedPieces(cv, context, col, (lx + Face.LX) / 2, (ly + Face.LY) / 2, lit.color, lit.strength)
+        Face.gems(cv, col, lit, ms)
         if (n != null) {
-            fill.color = col.accent
-            if (n.period.day) for (z in Zmanim.Zman.entries) {
-                if (z.hours <= 0 || z.hours >= 12) continue
-                val a = ang(z.hours)
-                cv.drawCircle(x(a, 83.3), y(a, 83.3), if (z == Zmanim.Zman.CHATZOT) 1.9f else 1.3f, fill)
-            }
             val (lx0, ly0) = Face.SUBS[0]; val (rx, ry) = Face.SUBS[1]
             Face.subHand(cv, lx0, ly0, ang(n.chalakim / 1080 * 12), 10f, 1.8f, col)
             Face.subHand(cv, lx0, ly0, ang((n.chalakim % 90) / 90 * 12), 16.5f, .8f, col)
@@ -250,10 +243,7 @@ class DialView(c: Context) : View(c) {
         val moon = Lunisolar.moon(sun)
         val track = 19.0
         cv.save(); cv.clipPath(window)
-        if (!eink) {
-            // A sky: the modern look's (Sky), redrawn with every frame of the clock.
-            Sky.draw(cv, cy, r, sun, moon, phase, android.os.SystemClock.uptimeMillis())
-        } else {
+        run {
             fill.color = light; cv.drawPath(window, fill)
             // The night half: the half-turn centred on the moon (on the screen y runs down, so angles turn the other way).
             fill.color = darkC
