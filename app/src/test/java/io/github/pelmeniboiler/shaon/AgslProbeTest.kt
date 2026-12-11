@@ -60,9 +60,10 @@ class AgslProbeTest {
         }
         // Through the hardware renderer, as a view's canvas is on a device.
         try {
-            val s = RuntimeShader("uniform float2 size; uniform float3 light; half4 main(float2 p) { return half4(half(size.x / 512.), half(light.z), half(p.x / 256.), 1); }")
+            val s = RuntimeShader("uniform shader vals; uniform float2 size; half4 main(float2 p) { half4 v = vals.eval(float2(.5, .5)); return half4(v.r, half(size.x / 512.), half(p.x / 256.), 1); }")
+            val vb = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { setPixel(0, 0, 0xFFC08040.toInt()) }
+            s.setInputShader("vals", android.graphics.BitmapShader(vb, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP))
             s.setFloatUniform("size", 256f, 128f)
-            s.setFloatUniform("light", -.4f, -.9f, .8f)
             val reader = android.media.ImageReader.newInstance(256, 256, android.graphics.PixelFormat.RGBA_8888, 1,
                 android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
             val node = android.graphics.RenderNode("probe").apply { setPosition(0, 0, 256, 256) }
