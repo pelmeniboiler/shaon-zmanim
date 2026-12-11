@@ -152,14 +152,14 @@ object Face {
      * opposite; and straight back, the dark of the camera and whoever holds it. [rough] widens
      * and dims the reflections as a rougher finish does; [sh] is how much of the softbox reaches.
      */
-    private fun env(rx: Float, ry: Float, rz: Float, rough: Float, sh: Float): Float {
+    private fun env(rx: Float, ry: Float, rz: Float, rough: Float, sh: Float, dark: Float = .6f): Float {
         val room = .2f + .22f * rz.coerceIn(-1f, 1f)
         val sb = rx * L[0] + ry * L[1] + rz * L[2]
         val soft = 3.2f * smooth(cos(.36f + rough * 1.1f), cos(.24f), sb) / (1 + rough * 3)
         val fl = rx * F[0] + ry * F[1] + rz * F[2]
         val fill = .9f * smooth(cos(.5f + rough), cos(.3f), fl) / (1 + rough * 2)
         val cam = smooth(.9f - rough * .25f, .997f, rz)
-        return (room + soft * sh + fill) * (1 - .6f * cam)
+        return (room + soft * sh + fill) * (1 - dark * cam)
     }
 
     private fun bake(c: Context, px: Int, col: Colors, key: String): Baked {
@@ -249,7 +249,8 @@ object Face {
                 when (m) {
                     M_POLISH, M_PIECE -> {
                         // Polished white gold: a mirror of the studio, warm-neutral.
-                        val e = env(rx, ry, rz, if (m == M_PIECE) .12f else .04f, vis) * ao
+                        // On the silver the pieces' polished tops mirror the camera's dark, which is what makes them read; on the lacquer they stay bright.
+                        val e = env(rx, ry, rz, if (m == M_PIECE) .1f else .04f, vis, if (m == M_PIECE) (if (col.dark) .3f else .92f) else .75f) * ao
                         val f0 = if (m == M_PIECE) .82f else .86f
                         o[0] = f0 * e * .98f; o[1] = f0 * e; o[2] = f0 * e * 1.03f
                     }
