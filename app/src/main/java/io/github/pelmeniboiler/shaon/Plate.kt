@@ -115,18 +115,18 @@ float hash2(float2 c) { return fract(sin(dot(c, float2(127.1, 311.7))) * 43758.5
 /**
  * The grain's glints: the silvering (and the flinqué's cut under its lacquer) is a crust of tiny crystals, each a
  * mirror turned its own way, and the few that turn the light to the eye flash as the watch moves. Cells about a
- * twentieth of a millimetre, one in six a crystal big enough to tell; each a sharp lobe about its own normal.
+ * twentieth of a millimetre, one in eleven a crystal big enough to tell; each a sharp lobe about its own normal.
  */
 float3 glints(float2 p, float3 n, float3 v, float3 f0, float sh, float3 vh) {
     float2 c = floor(p * 2.4);
     float a = hash2(c); float b = hash2(c + 17.3); float k = hash2(c + 41.7);
-    if (k < .83) return float3(0.);
+    if (k < .91) return float3(0.);
     float3 gn = normalize(n + float3(a - .5, b - .5, 0.) * .7);
     float3 r = reflect(-v, gn);
     float3 h = normalize(hl + v);
     float sun = pow(max(dot(gn, h), 0.), 900.) * 6.;
     float box = panel(r, L, Lu, Lv, float2(.36, .26), .03) * sh;
-    return f0 * (hc * sun * max(dot(gn, hl), 0.) * vh + box * .9) * (k - .83) * 5.;
+    return f0 * (hc * sun * max(dot(gn, hl), 0.) * vh + box * .9) * (k - .91) * 4.;
 }
 
 /**
