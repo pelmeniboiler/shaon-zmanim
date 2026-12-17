@@ -108,7 +108,7 @@ the height map (`Face.geo`).
 - *The month disc and the big date's discs* sit under the sky ring. Both pass under the wedge, so they have to
   be below it.
 
-So the calendar stands about a millimetre under the dial's face: 0.45 mm of dial, about 0.45 mm of enamelled
+So the calendar stands about a millimetre under the dial's face: 0.45 mm of dial, about half a millimetre of enamelled
 ring, and the gaps. Tip the phone and each layer slides against its opening by its depth along the line of
 sight, the calendar about twice as far as the sky (`Face.parallax`).
 
@@ -175,7 +175,7 @@ each part could be made at that size:
 | Year | three letters that change once a year | Yes: a disc for each letter, as IWC shows the year |
 | Calendar drums (before) | cylinders 2.8 mm round on horizontal axles, holding thirty labels where four fit | **No**: thirty labels would need a cylinder about 18 mm round. Now discs |
 | Sky window | a wedge 120° wide, 8.0 to 11.3 mm from the centre | Yes: milled |
-| Enamel disc | about 23 mm across, some 0.7 mm thick with its counter-enamel | Yes, hard: a miniature painted in fired enamel; it makes the watch about half a millimetre thicker |
+| Enamel sky ring | 23 mm across, its hole 15 mm; about 0.5 mm thick, a thin gold ring enamelled both sides so it stays flat | Yes, hard: a miniature painted in fired enamel, and thin for enamel |
 | Paillons | stars 0.13 to 0.4 mm | Yes: punched from gold foil |
 | Applied sun | 2.3 mm across, its boss 0.87 mm, rays 0.23 mm at the root, faceted | Yes, hard: facets that small want a faceted die, not a hand |
 | Moon sphere | 1.45 mm, half gold, half blued, on its own train through a disc that turns daily | Yes, the hardest part here: spheres like it are made at 2 to 3 mm; driving one through a turning disc wants a differential |
