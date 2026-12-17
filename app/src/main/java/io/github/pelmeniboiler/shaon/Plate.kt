@@ -31,7 +31,7 @@ object Plate {
     private const val COMMON = """
 uniform float3 L; uniform float3 F; uniform float3 hl; uniform float3 hc;
 uniform float3 Lu; uniform float3 Lv; uniform float3 Fu; uniform float3 Fv; uniform float3 up;
-uniform float3 blue0; uniform float3 blue60;
+uniform float3 blue0; uniform float3 blue60; uniform float3 floorC; uniform float3 caseC;
 
 const float PI = 3.14159265;
 
@@ -47,14 +47,17 @@ float panel(float3 r, float3 d, float3 u, float3 v, float2 hs, float w) {
 /**
  * The studio a watch is photographed in, as radiance from direction r (linear; white card about 1), prefiltered for
  * a finish of perceptual roughness pr (its edges widen, its peaks fall, its energy kept), sh the key's shadow there:
- * a white tent all round and over, brightest overhead, the dark room below its hem; the lens looking down through
- * a small hole in its top; a softbox through the tent toward the key; a window with its bars opposite.
+ * a white tent all round and over, brightest overhead; the lens looking down through a small hole in its top; a
+ * softbox through the tent toward the key; a window with its bars opposite. Seen from the dial, the horizon is the
+ * case: its inner wall, steel lit by the tent (caseC). Below it, what a wall or a bevel facing sideways sees is the
+ * dial itself (floorC): a counter's step mirrors the counter, a window's chamfer the plate across it. Not black.
  */
 float3 studio(float3 r, float pr, float sh) {
     float w = .03 + pr * .9;
     float blur = 1. / (1. + pr * 2.5);
     float z = dot(r, up);
-    float tent = mix(.06, .8, smoothstep(-.15 - pr * .5, .35 + pr * .3, z)) + .22 * smoothstep(.55, 1., z);
+    float3 low = mix(floorC, caseC, smoothstep(-.3 - pr * .4, 0., z));
+    float3 tent = mix(low, float3(.8), smoothstep(.02 - pr * .3, .35 + pr * .3, z)) + .22 * smoothstep(.55, 1., z);
     // Blurred by the finish the hole spreads and grows shallower: what it takes away stays the same.
     float hole = .045 / (.045 + pr * .7);
     float lens = 1. - .93 * hole * hole * smoothstep(cos(.06 + pr * .7), cos(.03), z);
@@ -90,7 +93,7 @@ float3 shoulder(float3 x) {
 
     internal const val SRC = """
 uniform shader g1; uniform shader g2; uniform shader g3; uniform shader g4; uniform shader g5;
-uniform float3 base; uniform float3 metal; uniform float darkMode;
+uniform float3 base; uniform float3 metal; uniform float3 lacq; uniform float darkMode;
 uniform float4 gem[8]; uniform float diamond;
 """ + COMMON + """
 float3 un(half4 c) { return float3(c.rgb) / max(float(c.a), .004); }
@@ -115,10 +118,10 @@ float hash2(float2 c) { return fract(sin(dot(c, float2(127.1, 311.7))) * 43758.5
 /**
  * The grain's glints: the silvering (and the flinqué's cut under its lacquer) is a crust of tiny crystals, each a
  * mirror turned its own way, and the few that turn the light to the eye flash as the watch moves. Cells about a
- * twentieth of a millimetre, one in eleven a crystal big enough to tell; each a sharp lobe about its own normal.
+ * thirtieth of a millimetre, one in eleven a crystal big enough to tell; each a sharp lobe about its own normal.
  */
 float3 glints(float2 p, float3 n, float3 v, float3 f0, float sh, float3 vh) {
-    float2 c = floor(p * 2.4);
+    float2 c = floor(p * 4.);
     float a = hash2(c); float b = hash2(c + 17.3); float k = hash2(c + 41.7);
     if (k < .91) return float3(0.);
     float3 gn = normalize(n + float3(a - .5, b - .5, 0.) * .7);
@@ -126,7 +129,7 @@ float3 glints(float2 p, float3 n, float3 v, float3 f0, float sh, float3 vh) {
     float3 h = normalize(hl + v);
     float sun = pow(max(dot(gn, h), 0.), 900.) * 6.;
     float box = panel(r, L, Lu, Lv, float2(.36, .26), .03) * sh;
-    return f0 * (hc * sun * max(dot(gn, hl), 0.) * vh + box * .9) * (k - .91) * 4.;
+    return f0 * (hc * sun * max(dot(gn, hl), 0.) * vh + box * .6) * (k - .91) * 3.;
 }
 
 /**
@@ -216,6 +219,23 @@ float3 finish(float2 p, float3 n, float3 mn, float3 v, float2 t2, float3 f0, flo
     return col + direct * hc * nl * vh * 1.4;
 }
 
+/**
+ * Lacquer, as fills a numeral's face: a pigment under a clear gloss. The pigment is lit by all the room it sees (the
+ * studio blurred as far as it goes stands for the irradiance; a white card reads 1) and the hour's light; the gloss
+ * reflects the room sharply, as glass does, by Schlick's Fresnel at f0 .04, and takes that much from the pigment.
+ */
+float3 lacquer(float3 n, float3 v, float3 alb, float ao, float vis, float3 vh) {
+    float nv = max(dot(n, v), .02);
+    float3 E = studio(n, 1., vis) * ao + hc * max(dot(n, hl), 0.) * vh * 1.4;
+    float Fc = .04 + .96 * pow(1. - nv, 5.);
+    float3 col = alb * E * (1. - Fc) + studio(reflect(-v, n), .03, vis) * Fc;
+    float3 h = normalize(hl + v);
+    float nh = max(dot(n, h), 0.); float lh = max(dot(hl, h), .05);
+    float a2 = .0009;
+    float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
+    return col + hc * min(D * .25 / (lh * lh), 40.) * (.04 + .96 * pow(1. - lh, 5.)) * max(dot(n, hl), 0.) * vh * 1.4;
+}
+
 half4 main(float2 p) {
     half4 A = g1.eval(p);
     float cov = float(A.a);
@@ -257,16 +277,23 @@ half4 main(float2 p) {
         col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao);
     }
     if (mirror > .01) {
-        // The applied pieces: polished bevels, their tops brushed across (as a watchmaker finishes them), white gold
-        // on the lacquer, blued steel on the silver. The rims, chamfers and bezels polished rhodium.
+        // The applied pieces, stamped from 18k white gold, rhodium-plated, their edges polished (a diamond-cut chamfer)
+        // and riveted to the plate by their feet. On the lacquered dial their faces are brushed across, as a watchmaker
+        // finishes them; on the silver each face is a shallow cell filled with blue lacquer inside a thin rim of the
+        // gold. The rims, chamfers and bezels about the openings: polished rhodium.
         float slope = length(mn.xy) / mn.z;
         float3 rhodium = float3(.69, .69, .67);
         float3 m = float3(0.);
         if (pieceShare > .01) {
             float top = 1. - smoothstep(.12, .45, slope);
-            float nv = max(dot(n, v), .02);
-            float3 f0 = darkMode < .5 ? mix(blue0, blue60, smoothstep(.95, .5, nv)) : rhodium;
-            m += pieceShare * finish(p, n, mn, v, float2(-t2.y, t2.x), f0, mix(.07, .32, top), .75 * top, 0., ao, vis, vh3);
+            float3 pc;
+            if (darkMode > .5) pc = finish(p, n, mn, v, float2(-t2.y, t2.x), rhodium, mix(.07, .32, top), .75 * top, 0., ao, vis, vh3);
+            else {
+                float fillShare = clamp(float(g5.eval(p).g) / max(d.z, .01), 0., 1.);
+                float3 gold = finish(p, n, mn, v, t2, float3(.74, .73, .70), .05, 0., 0., ao, vis, vh3);
+                pc = mix(gold, lacquer(n, v, lacq, ao, vis, vh3), fillShare);
+            }
+            m += pieceShare * pc;
         }
         if (pieceShare < .99) m += (1. - pieceShare) * finish(p, n, mn, v, t2, rhodium, .045, 0., 0., ao, vis, vh3);
         col += mirror * m;
@@ -342,7 +369,7 @@ half4 main(float2 p) {
 
     /** Draws the plate, in the dial's units (220 across, centred), from the G-buffer [g]; [tilt] the phone's, in radians. */
     fun draw(cv: Canvas, g: List<Bitmap>, key: FloatArray, fill: FloatArray, light: Sky.Light, base: FloatArray, metal: FloatArray,
-             dark: Boolean, tilt: FloatArray = floatArrayOf(0f, 0f)) {
+             lacquer: FloatArray, dark: Boolean, tilt: FloatArray = floatArrayOf(0f, 0f)) {
         val s = shader ?: RuntimeShader(SRC).also { shader = it }
         if (bound !== g) {
             for ((i, bm) in g.withIndex()) {
@@ -369,9 +396,15 @@ half4 main(float2 p) {
         put("up", tilted(floatArrayOf(0f, 0f, 1f), tilt))
         // Blued steel's reflectance, worked out from its oxide film (Film), face on and 60° off.
         put("blue0", Film.rgb(0f)); put("blue60", Film.rgb(60f))
+        // What a sideways wall sees below the horizon: the dial, silver or its lacquer's blue, as lit overhead; at the
+        // horizon the case's wall, polished steel mirroring the tent's hem.
+        put("floorC", if (dark) floatArrayOf(base[0] * .5f + .01f, base[1] * .5f + .01f, base[2] * .5f + .015f)
+            else floatArrayOf(base[0] * .85f, base[1] * .85f, base[2] * .85f))
+        put("caseC", floatArrayOf(.42f, .42f, .43f))
         lightsOn(s)
         s.setFloatUniform("base", base[0], base[1], base[2])
         s.setFloatUniform("metal", metal[0], metal[1], metal[2])
+        s.setFloatUniform("lacq", lacquer[0], lacquer[1], lacquer[2])
         s.setFloatUniform("darkMode", if (dark) 1f else 0f)
         s.setFloatUniform("gem", Face.gemUniform())
         s.setFloatUniform("diamond", if (dark) 1f else 0f)

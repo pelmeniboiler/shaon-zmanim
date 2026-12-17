@@ -127,7 +127,7 @@ object Face {
         val g = bk.gbuf
         gpu = g != null && android.os.Build.VERSION.SDK_INT >= 33 && cv.isHardwareAccelerated
         if (gpu && g != null) {
-            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), col.dark, tilt)
+            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), lin(col.accent), col.dark, tilt)
             cv.drawBitmap(bk.over, null, RectF(-110f, -110f, 110f, 110f), paint)
             return true
         }
@@ -211,9 +211,12 @@ object Face {
 
         // 2. The heights, and what each place is made of.
         val h = FloatArray(n); val hn = FloatArray(n); val mat = ByteArray(n)
+        // Where a numeral's face is filled with lacquer: inside a thin rim of its gold, a third of a unit (0.06 mm) wide.
+        val fill = ByteArray(n)
         val g = FloatArray(2)
         for (yy in 0 until q) for (xx in 0 until q) {
             val i = yy * q + xx
+            fill[i] = (smooth(.93f, .99f, pm!![i]) * 127).toInt().toByte()
             geo(ux(xx), ux(yy), pm!![i], g)
             h[i] = g[0]; mat[i] = g[1].toInt().toByte()
             // For the slopes, the openings' walls left out: their floors are not part of the plate.
@@ -252,7 +255,7 @@ object Face {
         val sm = FloatArray(4); val o = FloatArray(3)
         // The G-buffer, summed four to a pixel as the light is: the cut's normal (its mean's length tells how much the
         // grooves within a pixel scatter), the plate's own normal under the cut, the occlusion and the key's shadow, and the finish.
-        val G = 13
+        val G = 14
         val gb = if (android.os.Build.VERSION.SDK_INT >= 33) FloatArray(px * px * G) else null
         for (yy in 1 until q - 1) for (xx in 1 until q - 1) {
             val i = yy * q + xx
@@ -330,6 +333,7 @@ object Face {
                 gb[g0 + 10] += crest
                 gb[g0 + 11] += if (m == M_PIECE) 1f else 0f
                 gb[g0 + 12] += 1f
+                gb[g0 + 13] += if (m == M_PIECE) fill[i] / 127f else 0f
             }
             val a4 = oi * 4
             acc[a4] += .25f; acc[a4 + 1] += o[0] * .25f; acc[a4 + 2] += o[1] * .25f; acc[a4 + 3] += o[2] * .25f
@@ -367,12 +371,14 @@ object Face {
                 maps[2][oi] = px3(gb[g0 + 6] / cnt, gb[g0 + 7] / cnt / .6f, gb[g0 + 8] / cnt)
                 maps[3][oi] = px3(gb[g0 + 9] / cnt, gb[g0 + 10] / cnt, gb[g0 + 11] / cnt)
             }
-            // And the heights, opaque everywhere (the openings at their walls' foot), for the hour's shadows.
+            // And the heights, opaque everywhere (the openings at their walls' foot), for the hour's shadows; and in
+            // green, how much of what is covered is a numeral's lacquered face.
             val hm = IntArray(px * px)
             for (oy in 0 until px) for (ox in 0 until px) {
                 var sum = 0f
                 for (sy in 0..1) for (sx in 0..1) sum += hn[(oy * 2 + sy) * q + ox * 2 + sx]
-                hm[oy * px + ox] = (0xFF shl 24) or (b((sum / 4 + 8f) / 10f) shl 16)
+                val oi = oy * px + ox; val cnt = gb[oi * G + 12]
+                hm[oi] = (0xFF shl 24) or (b((sum / 4 + 8f) / 10f) shl 16) or ((if (cnt > 0f) b(gb[oi * G + 13] / cnt) else 0) shl 8)
             }
             maps.map { Bitmap.createBitmap(it, px, px, Bitmap.Config.ARGB_8888) } + Bitmap.createBitmap(hm, px, px, Bitmap.Config.ARGB_8888)
         }
@@ -877,8 +883,11 @@ object Face {
             cv.drawPath(dauphine(side), hp)
         }
         hp.shader = null
-        hp.style = Paint.Style.STROKE; hp.strokeWidth = .25f; hp.color = Ui.alpha(0xFFFFFFFF.toInt(), .5f)
-        cv.drawLine(0f, -89f, 0f, 14f, hp); hp.style = Paint.Style.FILL
+        // Without the shader, a line down the ridge stands for its crease; with it, the two facets meet as they are lit.
+        if (!gpu) {
+            hp.style = Paint.Style.STROKE; hp.strokeWidth = .25f; hp.color = Ui.alpha(0xFFFFFFFF.toInt(), .5f)
+            cv.drawLine(0f, -89f, 0f, 14f, hp); hp.style = Paint.Style.FILL
+        }
         cv.restore()
         // The cap: domed and polished, a highlight toward the light.
         hp.color = 0xFF000000.toInt()
