@@ -94,9 +94,27 @@ float3 shoulder(float3 x) {
     internal const val SRC = """
 uniform shader g1; uniform shader g2; uniform shader g3; uniform shader g4; uniform shader g5;
 uniform float3 base; uniform float3 metal; uniform float3 lacq; uniform float darkMode;
-uniform float4 gem[8]; uniform float diamond;
+uniform float4 gem[8]; uniform float diamond; uniform float texel;
 """ + COMMON + """
 float3 un(half4 c) { return float3(c.rgb) / max(float(c.a), .004); }
+/**
+ * How far the plate's normal turns across one pixel, as roughness to add (Tokuyoshi and Kaplanyan's specular
+ * antialiasing, as Filament has it): a pixel sees the whole of the cut its footprint covers, so a highlight
+ * narrower than the cut's turn across it is drawn as wide as that turn, not broken into stairs. The two
+ * neighbours count only where they are plate too.
+ */
+float kernel(float2 p, float3 n) {
+    float k = 0.;
+    for (int i = 0; i < 2; i++) {
+        half4 q = g1.eval(p + (i == 0 ? float2(texel, 0.) : float2(0., texel)));
+        float w = smoothstep(.6, .95, float(q.a));
+        float2 xy = un(q).xy * 2. - 1.;
+        float3 m = normalize(float3(xy, sqrt(max(1. - dot(xy, xy), .0001))));
+        float3 dn = (m - n) * w;
+        k += dot(dn, dn);
+    }
+    return min(.3 * k, .2);
+}
 float hgt(float2 q) { return float(g5.eval(q).r) * 10. - 8.; }
 
 /** The hour's light at p, over the heights toward it: soft, wider the further what casts it. */
@@ -274,6 +292,8 @@ half4 main(float2 p) {
             f0 = metal * .26 * pow(hue, float3(1.1 + 1.4 * (1. - crest)));
         } else f0 = clamp(base * 1.14, 0., .96);
         float pr = clamp(rough + .3 * spread, .03, 1.);
+        float al = pr * pr;
+        pr = sqrt(sqrt(clamp(al * al + kernel(p, n), 0., 1.)));
         col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao);
     }
     if (mirror > .01) {
@@ -513,6 +533,7 @@ half4 main(float2 p) {
         s.setFloatUniform("metal", metal[0], metal[1], metal[2])
         s.setFloatUniform("lacq", lacquer[0], lacquer[1], lacquer[2])
         s.setFloatUniform("darkMode", if (dark) 1f else 0f)
+        s.setFloatUniform("texel", 220f / g[0].width)
         s.setFloatUniform("gem", Face.gemUniform())
         s.setFloatUniform("diamond", if (dark) 1f else 0f)
         paint.shader = s
