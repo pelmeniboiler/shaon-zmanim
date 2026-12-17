@@ -28,13 +28,10 @@ import kotlin.math.sqrt
  */
 @TargetApi(33)
 object Plate {
-    internal const val SRC = """
-uniform shader g1; uniform shader g2; uniform shader g3; uniform shader g4; uniform shader g5;
+    private const val COMMON = """
 uniform float3 L; uniform float3 F; uniform float3 hl; uniform float3 hc;
 uniform float3 Lu; uniform float3 Lv; uniform float3 Fu; uniform float3 Fv; uniform float3 up;
-uniform float3 base; uniform float3 metal; uniform float darkMode;
 uniform float3 blue0; uniform float3 blue60;
-uniform float4 gem[8]; uniform float diamond;
 
 const float PI = 3.14159265;
 
@@ -83,6 +80,19 @@ float3 dfg(float3 f0, float gloss, float nv) {
     return f0 * scale + bias;
 }
 
+/** Highlights roll off, as film and eyes take them, instead of clipping flat. */
+float3 shoulder(float3 x) {
+    float3 k = .8 + .2 * (1. - exp(-(x - .8) / .2));
+    return mix(x, k, step(.8, x));
+}
+
+"""
+
+    internal const val SRC = """
+uniform shader g1; uniform shader g2; uniform shader g3; uniform shader g4; uniform shader g5;
+uniform float3 base; uniform float3 metal; uniform float darkMode;
+uniform float4 gem[8]; uniform float diamond;
+""" + COMMON + """
 float3 un(half4 c) { return float3(c.rgb) / max(float(c.a), .004); }
 float hgt(float2 q) { return float(g5.eval(q).r) * 10. - 8.; }
 
@@ -98,11 +108,6 @@ float hourShadow(float2 p, float h0) {
     return v;
 }
 
-/** Highlights roll off, as film and eyes take them, instead of clipping flat. */
-float3 shoulder(float3 x) {
-    float3 k = .8 + .2 * (1. - exp(-(x - .8) / .2));
-    return mix(x, k, step(.8, x));
-}
 
 float hash1(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 
@@ -131,7 +136,7 @@ float3 stone(float2 u, float3 v, float gi) {
     float3 col = studio(reflect(-v, n), .02, 1.) * Fs;
     // From inside: where this facet's light left the room, scrambled by the pavilion.
     float e1 = hash1(fid + gi * 7.13); float e2 = hash1(fid * 3.7 + gi * 1.9 + 4.);
-    float azi = th + e1 * 6.2832; float el = mix(.05, 1.25, e2);
+    float azi = th + e1 * 6.2832; float el = mix(.02, 1.95, e2 * e2);
     float spread = diamond * .07;
     float3 dR = float3(sin(el + spread) * cos(azi - spread), sin(el + spread) * sin(azi - spread), cos(el + spread));
     float3 dG = float3(sin(el) * cos(azi), sin(el) * sin(azi), cos(el));
@@ -261,6 +266,35 @@ half4 main(float2 p) {
 }
 """
 
+    internal const val HAND = COMMON + """
+uniform float ang; uniform float2 at; uniform float tilt; uniform float blued; uniform float rise;
+
+/**
+ * A hand's facet, lit: p in the hand's own frame (x across it, y along it, the tip toward -y), drawn rotated by ang
+ * about the point at. A dauphine is two flat facets either side of its ridge, each tilted down toward its edge, and
+ * a little up toward the tip; blued steel or rhodium, polished.
+ */
+half4 main(float2 p) {
+    float side = p.x >= 0. ? 1. : -1.;
+    float3 nl = normalize(float3(side * sin(tilt), rise, cos(tilt)));
+    float c = cos(ang); float s = sin(ang);
+    float3 n = float3(c * nl.x - s * nl.y, s * nl.x + c * nl.y, nl.z);
+    float2 pd = at + float2(c * p.x - s * p.y, s * p.x + c * p.y);
+    float3 v = normalize(up * 900. - float3(pd, 6.));
+    float nv = max(dot(n, v), .02);
+    float3 f0 = blued > .5 ? mix(blue0, blue60, smoothstep(.95, .5, nv)) : float3(.72, .72, .70);
+    float pr = .07;
+    float3 col = studio(reflect(-v, n), pr, 1.) * dfg(f0, 1. - pr, nv);
+    float3 h = normalize(hl + v);
+    float nh = max(dot(n, h), 0.); float lh = max(dot(hl, h), .05);
+    float a2 = pr * pr * pr * pr + .002;
+    float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
+    float3 Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
+    col += hc * min(D * .25 / (lh * lh), 40.) * Fr * max(dot(n, hl), 0.) * 1.4;
+    return half4(half3(sqrt(shoulder(max(col, 0.)))), 1.);
+}
+"""
+
     private var shader: RuntimeShader? = null
     private var bound: List<Bitmap>? = null
     private val paint = Paint()
@@ -275,10 +309,11 @@ half4 main(float2 p) {
         val y2 = v[1] * cos(tx) - z1 * sin(tx); val z2 = v[1] * sin(tx) + z1 * cos(tx)
         return nrm(floatArrayOf(x1, y2, z2))
     }
-    private fun frame(s: RuntimeShader, d: FloatArray, du: String, dv: String) {
-        val u = nrm(cross(d, floatArrayOf(0f, 0f, 1f))); val v = cross(u, d)
-        s.setFloatUniform(du, u[0], u[1], u[2]); s.setFloatUniform(dv, v[0], v[1], v[2])
-    }
+
+    /** The room and the hour's light as the last plate drawn had them, for the hands. */
+    private val lights = HashMap<String, FloatArray>()
+
+    private fun lightsOn(s: RuntimeShader) { for ((k, v) in lights) s.setFloatUniform(k, v) }
 
     /** Draws the plate, in the dial's units (220 across, centred), from the G-buffer [g]; [tilt] the phone's, in radians. */
     fun draw(cv: Canvas, g: List<Bitmap>, key: FloatArray, fill: FloatArray, light: Sky.Light, base: FloatArray, metal: FloatArray,
@@ -294,27 +329,46 @@ half4 main(float2 p) {
             }
             bound = g
         }
+        fun put(name: String, v: FloatArray) { lights[name] = v }
+        fun frame(d: FloatArray, du: String, dv: String) {
+            val u = nrm(cross(d, floatArrayOf(0f, 0f, 1f))); val v = cross(u, d); put(du, u); put(dv, v)
+        }
         val k = tilted(key, tilt); val f = tilted(fill, tilt)
-        s.setFloatUniform("L", k[0], k[1], k[2]); frame(s, k, "Lu", "Lv")
-        s.setFloatUniform("F", f[0], f[1], f[2]); frame(s, f, "Fu", "Fv")
+        put("L", k); frame(k, "Lu", "Lv"); put("F", f); frame(f, "Fu", "Fv")
         // The hour's light: from its side of the dial (as the sheen had it), low, 28° up, so the relief shows.
         val la = Math.toRadians(light.dirDeg)
-        val h = tilted(floatArrayOf(cos(la).toFloat() * .883f, -sin(la).toFloat() * .883f, .47f), tilt)
-        s.setFloatUniform("hl", h[0], h[1], h[2])
+        put("hl", tilted(floatArrayOf(cos(la).toFloat() * .883f, -sin(la).toFloat() * .883f, .47f), tilt))
         val st = light.strength
         fun ch(v: Int) = (v / 255f).let { it * it } * st
-        s.setFloatUniform("hc", ch((light.color shr 16) and 255), ch((light.color shr 8) and 255), ch(light.color and 255))
+        put("hc", floatArrayOf(ch((light.color shr 16) and 255), ch((light.color shr 8) and 255), ch(light.color and 255)))
+        put("up", tilted(floatArrayOf(0f, 0f, 1f), tilt))
+        // Blued steel's reflectance, worked out from its oxide film (Film), face on and 60° off.
+        put("blue0", Film.rgb(0f)); put("blue60", Film.rgb(60f))
+        lightsOn(s)
         s.setFloatUniform("base", base[0], base[1], base[2])
         s.setFloatUniform("metal", metal[0], metal[1], metal[2])
         s.setFloatUniform("darkMode", if (dark) 1f else 0f)
-        val u = tilted(floatArrayOf(0f, 0f, 1f), tilt)
-        s.setFloatUniform("up", u[0], u[1], u[2])
-        // Blued steel's reflectance, worked out from its oxide film (Film), face on and 60° off.
-        val b0 = Film.rgb(0f); val b60 = Film.rgb(60f)
         s.setFloatUniform("gem", Face.gemUniform())
         s.setFloatUniform("diamond", if (dark) 1f else 0f)
-        s.setFloatUniform("blue0", b0[0], b0[1], b0[2]); s.setFloatUniform("blue60", b60[0], b60[1], b60[2])
         paint.shader = s
         cv.drawRect(-110f, -110f, 110f, 110f, paint)
+    }
+
+    private val hands = HashMap<Int, RuntimeShader>()
+
+    /**
+     * The shader for a hand's facets, in slot [slot] (one per hand, so each keeps its own uniforms in a frame): the
+     * hand drawn turned by [deg] about ([cx], [cy]); [tiltDeg] how steeply its facets fall to its edges, [rise] how
+     * they lift toward its tip; [blued] steel or rhodium.
+     */
+    fun steel(slot: Int, deg: Float, cx: Float, cy: Float, blued: Boolean, tiltDeg: Float = 24f, rise: Float = -.12f): RuntimeShader {
+        val s = hands.getOrPut(slot) { RuntimeShader(HAND) }
+        lightsOn(s)
+        s.setFloatUniform("ang", Math.toRadians(deg.toDouble()).toFloat())
+        s.setFloatUniform("at", cx, cy)
+        s.setFloatUniform("tilt", Math.toRadians(tiltDeg.toDouble()).toFloat())
+        s.setFloatUniform("rise", rise)
+        s.setFloatUniform("blued", if (blued) 1f else 0f)
+        return s
     }
 }

@@ -115,6 +115,9 @@ object Face {
 
     fun texture(c: Context, size: Int) = baked(c, size).plate
 
+    /** Whether this frame's plate was lit by [Plate]'s shader: then the hands are lit by its light too. */
+    private var gpu = false
+
     /**
      * The plate, lit: by [Plate]'s shader where the canvas runs one (Android 13 on, drawn by the GPU), the studio
      * and the hour's [light] worked out at each pixel every frame; else the studio's light as baked. True if shaded.
@@ -122,7 +125,8 @@ object Face {
     fun plate(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors, paint: Paint, tilt: FloatArray = floatArrayOf(0f, 0f)): Boolean {
         val bk = baked(c, size)
         val g = bk.gbuf
-        if (g != null && android.os.Build.VERSION.SDK_INT >= 33 && cv.isHardwareAccelerated) {
+        gpu = g != null && android.os.Build.VERSION.SDK_INT >= 33 && cv.isHardwareAccelerated
+        if (gpu && g != null) {
             Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), col.dark, tilt)
             cv.drawBitmap(bk.over, null, RectF(-110f, -110f, 110f, 110f), paint)
             return true
@@ -859,7 +863,8 @@ object Face {
             // Blued steel's colour from its oxide film, met more steeply toward the tip, where the facets rise.
             val stops = if (col.dark) intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .15f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .12f))
                 else intArrayOf(Film.blued(14f, f * .85f), Film.blued(26f, f), Film.blued(40f, (f * 1.1f).coerceAtMost(1f)))
-            hp.shader = LinearGradient(0f, 16f, 0f, -90f, stops, null, Shader.TileMode.CLAMP)
+            hp.shader = if (gpu && android.os.Build.VERSION.SDK_INT >= 33) Plate.steel(0, deg, 0f, 0f, !col.dark)
+                else LinearGradient(0f, 16f, 0f, -90f, stops, null, Shader.TileMode.CLAMP)
             cv.drawPath(dauphine(side), hp)
         }
         hp.shader = null
@@ -896,7 +901,9 @@ object Face {
             val c0 = Ui.blend(col.handShade, col.handLit, f.coerceIn(0f, 1f))
             val stops = if (col.dark) intArrayOf(Ui.blend(c0, 0xFF000000.toInt(), .2f), c0, Ui.blend(c0, 0xFFFFFFFF.toInt(), .15f))
                 else intArrayOf(Film.blued(14f, f * .85f), Film.blued(24f, f), Film.blued(36f, (f * 1.1f).coerceAtMost(1f)))
-            hp.shader = LinearGradient(0f, len * .28f, 0f, -len, stops, null, Shader.TileMode.CLAMP)
+            hp.shader = if (gpu && android.os.Build.VERSION.SDK_INT >= 33)
+                Plate.steel(1 + (if (cx > 0) 2 else 0) + (if (len > 12) 1 else 0), deg, cx, cy, !col.dark, 18f, -.08f)
+                else LinearGradient(0f, len * .28f, 0f, -len, stops, null, Shader.TileMode.CLAMP)
             cv.drawPath(half(side), hp)
         }
         hp.shader = null
