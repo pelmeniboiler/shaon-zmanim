@@ -76,6 +76,12 @@ object Face {
     // The geometry, in the dial's units (220 across, the centre at 0, 0, y down): a unit is 0.18 mm, the case 40 mm
     // across and the dial 37.8 mm. Every part is sized to be made: see docs/DIAL.md, "Scale".
     const val R = 104f
+    /**
+     * The rehaut: a ring standing on the dial's edge, its face a cone rising at about 47° from where it meets the
+     * dial ([REHAUT], clear of the batons' ends) to the crystal's edge under the bezel, [REHAUT_H] over the plate
+     * (0.84 mm wide seen from above, 0.9 mm tall). Lacquered in the dial's colour, the minute track printed on it.
+     */
+    private const val REHAUT = 99.6f; private const val REHAUT_H = 5f
     private const val GUILLOCHE = 66.5f; private const val RING = 83f
     val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f
     /**
@@ -181,11 +187,18 @@ object Face {
      */
     private fun printing(cv: Canvas, col: Colors) {
         ink.color = col.print; ink.strokeCap = Paint.Cap.ROUND
+        // On the rehaut's slope (printed there flat, before it is set in: seen from above its lines still run
+        // straight to the centre): the sixths of each hour, and the hours themselves bolder and longer.
         for (j in 0 until 72) {
-            if (j % 6 == 0) continue
-            val a = ang(j / 6.0)
-            ink.strokeWidth = .5f; ink.alpha = 190
-            cv.drawLine(x(a, 100.85f), y(a, 100.85f), x(a, 102.35f), y(a, 102.35f), ink)
+            val a = ang(j / 6.0); val hour = j % 6 == 0
+            ink.strokeWidth = if (hour) .85f else .45f; ink.alpha = if (hour) 230 else 190
+            val r0 = if (hour) 100.5f else 101.2f; val r1 = 103.1f
+            if (j == 0) {
+                // At the top, a pair, as the batons there are.
+                for (o in listOf(-1.2f, 1.2f)) cv.drawLine(x(a, r0) + o, y(a, r0), x(a, r1) + o, y(a, r1), ink)
+                continue
+            }
+            cv.drawLine(x(a, r0), y(a, r0), x(a, r1), y(a, r1), ink)
         }
         ink.alpha = 230
         for ((sx, sy) in SUBS) for (j in 0 until 36) {
@@ -355,7 +368,7 @@ object Face {
         val sm = FloatArray(4); val o = FloatArray(3)
         // The G-buffer, summed four to a pixel as the light is: the cut's normal (its mean's length tells how much the
         // grooves within a pixel scatter), the plate's own normal under the cut, the occlusion and the key's shadow, and the finish.
-        val G = 14
+        val G = 15
         val gb = if (android.os.Build.VERSION.SDK_INT >= 33) FloatArray(px * px * G) else null
         for (yy in 1 until q - 1) for (xx in 1 until q - 1) {
             val i = yy * q + xx
@@ -434,6 +447,7 @@ object Face {
                 gb[g0 + 11] += if (m == M_PIECE) 1f else 0f
                 gb[g0 + 12] += 1f
                 gb[g0 + 13] += if (m == M_PIECE) fill[i] / 127f else 0f
+                gb[g0 + 14] += if (m == M_REHAUT) 1f else 0f
             }
             val a4 = oi * 4
             acc[a4] += .25f; acc[a4 + 1] += o[0] * .25f; acc[a4 + 2] += o[1] * .25f; acc[a4 + 3] += o[2] * .25f
@@ -471,14 +485,15 @@ object Face {
                 maps[2][oi] = px3(gb[g0 + 6] / cnt, gb[g0 + 7] / cnt / .6f, gb[g0 + 8] / cnt)
                 maps[3][oi] = px3(gb[g0 + 9] / cnt, gb[g0 + 10] / cnt, gb[g0 + 11] / cnt)
             }
-            // And the heights, opaque everywhere (the openings at their walls' foot), for the hour's shadows; and in
-            // green, how much of what is covered is a numeral's lacquered face.
+            // And the heights (-8 to 8), opaque everywhere (the openings at their walls' foot), for the hour's shadows;
+            // in green, how much of what is covered is a numeral's lacquered face; in blue, how much is the rehaut.
             val hm = IntArray(px * px)
             for (oy in 0 until px) for (ox in 0 until px) {
                 var sum = 0f
                 for (sy in 0..1) for (sx in 0..1) sum += hn[(oy * 2 + sy) * q + ox * 2 + sx]
                 val oi = oy * px + ox; val cnt = gb[oi * G + 12]
-                hm[oi] = (0xFF shl 24) or (b((sum / 4 + 8f) / 10f) shl 16) or ((if (cnt > 0f) b(gb[oi * G + 13] / cnt) else 0) shl 8)
+                hm[oi] = (0xFF shl 24) or (b((sum / 4 + 8f) / 16f) shl 16) or ((if (cnt > 0f) b(gb[oi * G + 13] / cnt) else 0) shl 8) or
+                    (if (cnt > 0f) b(gb[oi * G + 14] / cnt) else 0)
             }
             maps.map { Bitmap.createBitmap(it, px, px, Bitmap.Config.ARGB_8888) } + Bitmap.createBitmap(hm, px, px, Bitmap.Config.ARGB_8888)
         }
@@ -548,7 +563,11 @@ object Face {
         // The plate: a raised ring for the numerals (a step dial), chamfered at both edges; the rehaut at the rim.
         var hh: Float; var m: Int
         when {
-            rho > R - 1.4f -> { hh = -(rho - (R - 1.4f)) * 1.1f; m = M_REHAUT }
+            rho > REHAUT -> {
+                // A cone, its foot a hair rounded where the lacquer meets the dial.
+                val u = (rho - REHAUT) / (CASE_IN - REHAUT)
+                hh = REHAUT_H * (if (u < .06f) u * u / .12f else u - .03f); m = M_REHAUT
+            }
             // The steps cut at 30°, as the openings' chamfers are: each takes the room on its own side, bright toward
             // the light and dark away from it (at 42° both mirrored the horizon's grey all round).
             rho > RING + .78f -> { hh = 0f; m = M_CHAPTER }

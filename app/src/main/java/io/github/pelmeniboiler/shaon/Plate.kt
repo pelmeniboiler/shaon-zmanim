@@ -134,7 +134,7 @@ float kernel(float2 p, float3 n) {
     }
     return min(.3 * k, .2);
 }
-float hgt(float2 q) { return float(g5.eval(q).r) * 10. - 8.; }
+float hgt(float2 q) { return float(g5.eval(q).r) * 16. - 8.; }
 
 /** The hour's light at p, over the heights toward it: soft, wider the further what casts it. */
 float hourShadow(float2 p, float h0) {
@@ -320,6 +320,14 @@ half4 main(float2 p) {
         // plate and the softbox its shadow tells, whichever way the plate reflects: some two fifths of its light.
         col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao * darkMode * .35)
             * (.6 + .4 * vis);
+    }
+    // The rehaut: brass lacquered in the dial's colour, its face a cone turned in toward the centre, so it is lit by
+    // what that side of the room gives: bright where it faces the key (at the bottom), dark where it turns away
+    // (at the top, in the bezel's shadow too); its gloss a faint mirror of what it faces.
+    float rh = float(g5.eval(p).b);
+    if (rh > .01) {
+        float3 alb = darkMode > .5 ? base : clamp(base * 1.04, 0., .95);
+        col = mix(col, lacquer(n, v, alb, ao, vis, vh3) * (.6 + .4 * vis), rh * (1. - mirror));
     }
     if (mirror > .01) {
         // The applied pieces, stamped from 18k white gold, rhodium-plated, their edges polished (a diamond-cut chamfer)
