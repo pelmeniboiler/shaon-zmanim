@@ -840,23 +840,20 @@ object Face {
             tp.color = if (col.dark) 0xFF0B0C0E.toInt() else 0xFF5E6064.toInt(); cv.drawRect(r, tp)
             cv.save(); cv.translate(shift[0], shift[1])
             tp.color = col.disc
-            // Each arm a paddle as wide as the window and a little more, narrowing to the hub.
-            val tipW = Math.toDegrees(kotlin.math.atan((w[2] + 1.6f) / arm).toDouble()).toFloat()
+            // Each arm a paddle with parallel sides, a little wider than the window is tall, its tip an arc just past
+            // the window's far corners: inside the units ring's hole, which it shares a plane with. Toward the hub the
+            // arms run into each other; out at the letters, gaps open between them.
+            val half = w[3] + 1f
+            val ro = hypot(arm + w[2], w[3]) + .7f
+            val tipA = kotlin.math.asin(half / ro)
+            val path = Path().apply {
+                moveTo(cx, cy - half); lineTo(cx - side * ro * cos(tipA), cy - half)
+                for (j in 1..8) { val f = -tipA + 2 * tipA * j / 8; lineTo(cx - side * ro * cos(f), cy + ro * sin(f)) }
+                lineTo(cx, cy + half); close()
+            }
             for (k in 0 until arms) {
                 // Arm k points where label k stands: the window's centre turned (k - pos) steps about the arbor.
-                val th = Math.toRadians(((k - pos) * each * side).toDouble())
-                val dl = Math.toRadians(tipW.toDouble())
-                fun px(f: Double, rr: Float) = cx - side * cos(f).toFloat() * rr
-                fun py(f: Double, rr: Float) = cy - side * sin(f).toFloat() * rr
-                // Its tip an arc just past the window's far corners: inside the units ring's hole, which it shares a plane with.
-                val ro = hypot(arm + w[2], w[3]) + .7f; val ri = arm - w[2] - 2.5f
-                val path = Path().apply {
-                    moveTo(px(th - dl, ri), py(th - dl, ri))
-                    for (j in 0..8) { val f = th - dl + 2 * dl * j / 8; lineTo(px(f, ro), py(f, ro)) }
-                    lineTo(px(th + dl, ri), py(th + dl, ri))
-                    lineTo(px(th, 3f), py(th, 3f)); close()
-                }
-                cv.drawPath(path, tp)
+                cv.save(); cv.rotate((k - pos) * each * side, cx, cy); cv.drawPath(path, tp); cv.restore()
             }
             cv.restore()
         } else {
