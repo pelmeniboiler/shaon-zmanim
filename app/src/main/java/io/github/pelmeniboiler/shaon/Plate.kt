@@ -433,7 +433,8 @@ half4 main(float2 p) {
     float th = s < .2 ? -.73 : mix(-.14, 1.36, pow((s - .2) / .8, 1.4));
     // Over a lug's root the case doesn't fall away: its top runs on into the lug's, one forging.
     float2 ap = abs(p);
-    float lg = (1. - smoothstep(0., 2.5, max(lugIn - ap.x, ap.x - lugOut))) * smoothstep(40., 60., ap.y);
+    // (as far out to either side as the lug's fillet reaches, the case's rounding-over fading out into it)
+    float lg = (1. - smoothstep(1., 13., max(lugIn - ap.x, ap.x - lugOut))) * smoothstep(40., 60., ap.y);
     th = mix(th, min(th, .1), lg * smoothstep(.4, .7, s));
     float3 n = normalize(float3(u * sin(th), cos(th)));
     float3 v = normalize(up * 900. - float3(p, 30.));
