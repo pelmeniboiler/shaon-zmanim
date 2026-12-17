@@ -93,6 +93,11 @@ object Face {
         }
     }
 
+    /** The gems for [Plate]'s shader: eight of (x, y, radius, 0), unused ones of radius 0. */
+    internal fun gemUniform(): FloatArray = FloatArray(32).also { a ->
+        for ((i, g) in GEMS.take(8).withIndex()) { a[i * 4] = g.first; a[i * 4 + 1] = g.second; a[i * 4 + 2] = g.third }
+    }
+
     private class Baked(val key: String, val plate: Bitmap, val rays: Bitmap, val rings: Bitmap, val bevels: List<Bitmap>, val holes: Bitmap, val glow: Bitmap,
                         /** What is printed on the plate, and its shadow on the page: over the shaded plate. */
                         val over: Bitmap,
@@ -313,8 +318,8 @@ object Face {
                 gb[g0 + 5] += ao; gb[g0 + 6] += vis
                 gb[g0 + 7] += when {
                     m == M_PIECE -> .1f; mirror -> .04f
-                    col.dark -> if (m == M_CUP) .16f else .28f
-                    else -> if (m == M_CUP) .2f else .5f
+                    col.dark -> if (m == M_CUP) .14f else .22f
+                    else -> if (m == M_CUP) .16f else .3f
                 }
                 gb[g0 + 8] += if (mirror) 1f else 0f
                 gb[g0 + 9] += when (m) { M_CENTER -> 1f; M_CHAPTER -> .8f; M_CUP -> .6f; else -> 0f }

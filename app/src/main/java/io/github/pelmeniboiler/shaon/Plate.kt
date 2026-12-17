@@ -34,6 +34,7 @@ uniform float3 L; uniform float3 F; uniform float3 hl; uniform float3 hc;
 uniform float3 Lu; uniform float3 Lv; uniform float3 Fu; uniform float3 Fv; uniform float3 up;
 uniform float3 base; uniform float3 metal; uniform float darkMode;
 uniform float3 blue0; uniform float3 blue60;
+uniform float4 gem[8]; uniform float diamond;
 
 const float PI = 3.14159265;
 
@@ -101,6 +102,51 @@ float hourShadow(float2 p, float h0) {
 float3 shoulder(float3 x) {
     float3 k = .8 + .2 * (1. - exp(-(x - .8) / .2));
     return mix(x, k, step(.8, x));
+}
+
+float hash1(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
+
+/**
+ * A round brilliant seen from above, at u (its own radius 1) and its index gi: the table flat in the middle, then
+ * the star facets, the kites, the upper girdle facets, each ring steeper (crown about 35°). Light comes from it two
+ * ways: reflected off the facet it meets (Fresnel, by the stone's index: sapphire 1.77, diamond 2.42), and from
+ * inside, having gone in, met the pavilion past its critical angle and been sent back up by total internal
+ * reflection, out in a direction each facet scrambles (so the room comes back as a mosaic, the lens's dark among
+ * it, and moves as the phone is tipped: scintillation). Diamond spreads that light by colour (fire); sapphire
+ * swallows red and green on its way through (Beer and Lambert's law), so what comes back is blue.
+ */
+float3 stone(float2 u, float3 v, float gi) {
+    float rho = length(u); float th = atan(u.y, u.x);
+    float s8 = th / (2. * PI) * 8.;
+    float tilt = 0.; float az = 0.; float fid = 0.;
+    if (rho < .5) { tilt = 0.; fid = 0.; }
+    else if (rho < .7) { float k = floor(s8) + .5; tilt = .3; az = k * PI / 4.; fid = 10. + k; }
+    else if (rho < .88) { float k = floor(s8 + .5); tilt = .6; az = k * PI / 4.; fid = 30. + k; }
+    else { float k = floor(s8 * 2. + .5); tilt = .76; az = k * PI / 8.; fid = 50. + k; }
+    float3 n = float3(sin(tilt) * cos(az), sin(tilt) * sin(az), cos(tilt));
+    float ior = mix(1.77, 2.42, diamond);
+    float f0 = (ior - 1.) / (ior + 1.); f0 *= f0;
+    float nv = max(dot(n, v), .02);
+    float Fs = f0 + (1. - f0) * pow(1. - nv, 5.);
+    float3 col = studio(reflect(-v, n), .02, 1.) * Fs;
+    // From inside: where this facet's light left the room, scrambled by the pavilion.
+    float e1 = hash1(fid + gi * 7.13); float e2 = hash1(fid * 3.7 + gi * 1.9 + 4.);
+    float azi = th + e1 * 6.2832; float el = mix(.05, 1.25, e2);
+    float spread = diamond * .07;
+    float3 dR = float3(sin(el + spread) * cos(azi - spread), sin(el + spread) * sin(azi - spread), cos(el + spread));
+    float3 dG = float3(sin(el) * cos(azi), sin(el) * sin(azi), cos(el));
+    float3 dB = float3(sin(el - spread) * cos(azi + spread), sin(el - spread) * sin(azi + spread), cos(el - spread));
+    float3 inside = float3(studio(dR, .03, 1.).r, studio(dG, .03, 1.).g, studio(dB, .03, 1.).b);
+    float path = 1.4 + .8 * e2;
+    float3 T = mix(exp(-float3(2.6, 1.6, .22) * path), float3(1.), diamond);
+    col += inside * (1. - Fs) * (1. - Fs) * T * 1.15;
+    // The hour's light off a facet: a glint, sharp.
+    float3 h = normalize(hl + v);
+    float nh = max(dot(n, h), 0.);
+    float a2 = .0016;
+    float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
+    col += hc * min(D * .25, 30.) * Fs * max(dot(n, hl), 0.) * 1.4;
+    return col;
 }
 
 /**
@@ -182,9 +228,9 @@ half4 main(float2 p) {
         float3 f0;
         if (darkMode > .5) {
             float3 hue = clamp(base / max(max(base.r, base.g), max(base.b, .001)), .002, 1.);
-            f0 = metal * .4 * pow(hue, float3(1.1 + 1.4 * (1. - crest)));
+            f0 = metal * .26 * pow(hue, float3(1.1 + 1.4 * (1. - crest)));
         } else f0 = clamp(base * 1.14, 0., .96);
-        float pr = clamp(rough + .5 * spread, .03, 1.);
+        float pr = clamp(rough + .3 * spread, .03, 1.);
         col += (1. - mirror) * finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3);
     }
     if (mirror > .01) {
@@ -201,6 +247,14 @@ half4 main(float2 p) {
         }
         if (pieceShare < .99) m += (1. - pieceShare) * finish(p, n, mn, v, t2, rhodium, .045, 0., 0., ao, vis, vh3);
         col += mirror * m;
+    }
+
+    // The gems, set in their bezels: drawn over the seat the bake left for each.
+    for (int i = 0; i < 8; i++) {
+        float4 g = gem[i];
+        float2 u = (p - g.xy) / max(g.z, .001);
+        float rr = length(u);
+        if (g.z > 0. && rr < 1.04) col = mix(stone(u, v, float(i)), col, smoothstep(.96, 1.04, rr));
     }
 
     return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
@@ -257,6 +311,8 @@ half4 main(float2 p) {
         s.setFloatUniform("up", u[0], u[1], u[2])
         // Blued steel's reflectance, worked out from its oxide film (Film), face on and 60° off.
         val b0 = Film.rgb(0f); val b60 = Film.rgb(60f)
+        s.setFloatUniform("gem", Face.gemUniform())
+        s.setFloatUniform("diamond", if (dark) 1f else 0f)
         s.setFloatUniform("blue0", b0[0], b0[1], b0[2]); s.setFloatUniform("blue60", b60[0], b60[1], b60[2])
         paint.shader = s
         cv.drawRect(-110f, -110f, 110f, 110f, paint)

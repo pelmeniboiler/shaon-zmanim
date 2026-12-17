@@ -249,7 +249,7 @@ class DialView(c: Context) : View(c) {
         Face.sheen(cv, context, width, lit, col, shaded)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
-        Face.gems(cv, col, lit, ms)
+        if (!shaded) Face.gems(cv, col, lit, ms)
         if (n != null) {
             val (lx0, ly0) = Face.SUBS[0]; val (rx, ry) = Face.SUBS[1]
             Face.subHand(cv, lx0, ly0, ang(n.chalakim / 1080 * 12), 10f, 1.8f, col)
