@@ -72,7 +72,9 @@ sunk no deeper than about a third of a millimetre. *Drawn:* a step of 0.15 mm an
 the step mirrors the counter.
 
 **Openings and what turns under them.** The windows and the sky's wedge are milled after lacquering, their
-edges bevelled and polished, their inside corners as round as the cutter (a 0.3 mm end mill leaves 0.16 mm).
+edges bevelled at about 30° and polished, their inside corners as round as the cutter (a 0.3 mm end mill
+leaves 0.16 mm). A bevel at 45° under a lens straight above mirrors the horizon, which is the case's flank: an
+even grey all round that looks drawn. At 30° it mirrors the room above, bright on the side toward the light.
 What shows through is a printed disc a fraction of a millimetre under the plate, turning on its own arbor: in
 the plate's shade, darker than the plate, the opening's upper edge throwing a thin shadow across it. A label
 slides into a window along its disc's arc. (They were drums on horizontal axles; see Scale for why that can't
@@ -123,7 +125,7 @@ each part could be made at that size:
 | Printed tracks | lines 0.09 mm wide | Yes: pad printing holds lines of about 0.03 mm |
 | Hour hand | 16.4 mm long, 1.13 mm wide; cap 1.67 mm | Yes |
 | Counters' hands | 3.0 and 1.8 mm long, 0.16 to 0.36 mm wide; caps at least 0.5 mm | Yes: as small seconds' hands are |
-| Windows | date 2.7 × 1.9 mm, month 4.5 × 1.9, year 4.2 × 1.75; bevel 0.16 mm | Yes: milled |
+| Windows | date 2.7 × 1.9 mm, month 4.5 × 1.9, year 4.2 × 1.75; bevel 0.16 mm wide at 30° | Yes: milled, the bevel cut with a chamfer tool |
 | Day ring and its window | ring 18 to 22 mm across; window 6 × 1.8 mm | Yes |
 | Month disc | thirteen labels 2.2 mm apart: 9 mm across | Yes |
 | Date disc | thirty labels 2.2 mm apart: 21 mm across, on an arbor 10 mm to the window's right, so its far side would be outside the case | **No**, as one disc. A big date's two discs (tens and units, side by side, as Lange's outsize date) would fit; Hebrew's 15 and 16 (ט״ו, ט״ז) mean the tens disc needs a ט beside י, כ and ל, and a program wheel to step it |
