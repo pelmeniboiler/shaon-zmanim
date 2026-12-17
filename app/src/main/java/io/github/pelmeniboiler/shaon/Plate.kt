@@ -57,7 +57,9 @@ float3 studio(float3 r, float pr, float sh) {
     float blur = 1. / (1. + pr * 2.5);
     float z = dot(r, up);
     float tent = mix(.06, .8, smoothstep(-.15 - pr * .5, .35 + pr * .3, z)) + .22 * smoothstep(.55, 1., z);
-    float lens = 1. - .93 * smoothstep(cos(.1 + pr * .7), cos(.045), z);
+    // Blurred by the finish the hole spreads and grows shallower: what it takes away stays the same.
+    float hole = .045 / (.045 + pr * .7);
+    float lens = 1. - .93 * hole * hole * smoothstep(cos(.06 + pr * .7), cos(.03), z);
     float cl = max(dot(r, L), .02);
     float2 q = float2(dot(r, Lu), dot(r, Lv)) / cl;
     float soft = 5. * panel(r, L, Lu, Lv, float2(.36, .26), w) * (1. - .45 * dot(q, q)) * blur * sh;
@@ -101,6 +103,50 @@ float3 shoulder(float3 x) {
     return mix(x, k, step(.8, x));
 }
 
+/**
+ * One finish lit: f0 its colour, pr its perceptual roughness, an how far its grooves (along t2) stretch its lobe,
+ * coat whether lacquer covers it; ao and vis the occlusion and key shadow, vh the hour's shadow.
+ */
+float3 finish(float2 p, float3 n, float3 mn, float3 v, float2 t2, float3 f0, float pr, float an, float coat, float ao, float vis, float3 vh) {
+    // Grooves have no way at a centre they turn about: there the lobe is round.
+    float2 s0 = p - float2(-35., 30.); float2 s1 = p - float2(35., 30.);
+    an *= smoothstep(.5, 4., min(min(length(s0), length(s1)), length(p)));
+    an = min(an, .85);
+    float3 t3 = normalize(float3(t2, 0.) - n * dot(n, float3(t2, 0.)));
+    float3 b3 = cross(n, t3);
+    float nv = max(dot(n, v), .02);
+    // The room, mirrored: along the bent normal where the grooves stretch the lobe (Filament's anisotropic lookup).
+    float3 aT = cross(t3, v); float3 aN = normalize(cross(aT, t3));
+    float3 bent = normalize(mix(n, aN, clamp(an * .8, 0., 1.)));
+    float3 r = reflect(-v, bent);
+    float al = pr * pr;
+    float so = clamp(pow(nv + ao, exp2(-16. * al - 1.)) - 1. + ao, 0., 1.);
+    float hor = min(1. + dot(r, mn), 1.); hor *= hor;
+    float3 spec = studio(r, pr, vis) * dfg(f0, 1. - pr, nv) * so * hor;
+    // The lacquer: a clear coat over the plate's own shape, not the cut's; what it reflects it takes from beneath.
+    float nvc = max(dot(mn, v), .02);
+    float Fc = (.04 + .96 * pow(1. - nvc, 5.)) * coat;
+    float3 col = spec * (1. - Fc) * (1. - Fc) + studio(reflect(-v, mn), .05, vis) * Fc;
+    // The hour's light, direct: Burley's anisotropic GGX, the height-correlated visibility, Schlick's Fresnel.
+    float3 h = normalize(hl + v);
+    float nl = max(dot(n, hl), 0.); float lh = max(dot(hl, h), .05);
+    float aa = al + .03;
+    float at = max(aa * (1. - an), .002); float ab = max(aa * (1. + an), .002);
+    float a2 = at * ab;
+    float3 vv = float3(ab * dot(t3, h), at * dot(b3, h), a2 * dot(n, h));
+    float w2 = a2 / dot(vv, vv);
+    float D = a2 * w2 * w2 / PI;
+    float lv = nl * length(float3(at * dot(t3, v), ab * dot(b3, v), nv));
+    float ll = nv * length(float3(at * dot(t3, hl), ab * dot(b3, hl), nl));
+    float V = clamp(.5 / max(lv + ll, .0001), 0., 8.);
+    float3 Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
+    float3 direct = min(D * V, 60.) * Fr * (1. - Fc);
+    float ch = max(dot(mn, h), 0.);
+    float Dc = .0144 / (PI * pow(ch * ch * (.0144 - 1.) + 1., 2.));
+    direct += Dc * .25 / (lh * lh) * (.04 + .96 * pow(1. - lh, 5.)) * coat;
+    return col + direct * hc * nl * vh * 1.4;
+}
+
 half4 main(float2 p) {
     half4 A = g1.eval(p);
     float cov = float(A.a);
@@ -126,69 +172,36 @@ half4 main(float2 p) {
     else t2 = float2(-p.y, p.x);
     t2 = length(t2) > .001 ? normalize(t2) : float2(1., 0.);
 
-    // What each place is made of. The applied pieces: polished bevels, their tops brushed across (as a watchmaker
-    // finishes them), white gold on the lacquer, blued steel on the silver. The rims and chamfers polished; the plate
-    // silvered and grained under lacquer, or on the dark dial the cut metal under a tinted lacquer (flinqué).
-    float slope = length(mn.xy) / mn.z;
-    float piece = mirror * step(.07, rough);
-    float top = piece * (1. - smoothstep(.12, .45, slope));
-    float pr = clamp(rough + .5 * spread, .03, 1.);
-    float an = aniso;
-    if (piece > .5) { pr = mix(.07, .32, top); an = .75 * top; t2 = normalize(float2(-t2.y, t2.x)); }
-    else if (mirror > .5) { pr = .045; an = 0.; }
-    float3 t3 = normalize(float3(t2, 0.) - n * dot(n, float3(t2, 0.)));
-    float3 b3 = cross(n, t3);
-    float nv = max(dot(n, v), .02);
-
-    float3 f0;
-    float coat = 0.;
-    float3 rhodium = float3(.69, .69, .67);
-    if (mirror > .5) {
-        if (piece > .5 && darkMode < .5) f0 = mix(blue0, blue60, smoothstep(.95, .5, nv));
-        else f0 = rhodium;
-    } else if (darkMode > .5) {
-        float depth = 1.1 + 1.4 * (1. - crest);
-        f0 = metal * pow(clamp(base, .002, 1.), float3(depth));
-        coat = 1.;
-    } else {
-        f0 = clamp(base * 1.14, 0., .96);
-        coat = 1.;
+    // What each place is made of; where a pixel holds two finishes, both are lit and mixed as the bake mixed them.
+    float3 vh3 = float3(hourShadow(p, hgt(p)) * mix(1., ao, .5));
+    float pieceShare = clamp(d.z / max(mirror, .01), 0., 1.);
+    float3 col = float3(0.);
+    if (mirror < .99) {
+        // The plate: silvered and grained under lacquer, or on the dark dial the cut metal under a tinted lacquer
+        // (flinqué), deeper in colour in the grooves where the lacquer lies thicker.
+        float3 f0;
+        if (darkMode > .5) {
+            float3 hue = clamp(base / max(max(base.r, base.g), max(base.b, .001)), .002, 1.);
+            f0 = metal * .4 * pow(hue, float3(1.1 + 1.4 * (1. - crest)));
+        } else f0 = clamp(base * 1.14, 0., .96);
+        float pr = clamp(rough + .5 * spread, .03, 1.);
+        col += (1. - mirror) * finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3);
     }
-
-    // The room, mirrored: along the bent normal for the grooves (Filament's anisotropic lookup), the lobe stretched across them.
-    float3 aT = cross(t3, v); float3 aN = normalize(cross(aT, t3));
-    float3 bent = normalize(mix(n, aN, clamp(an * .8, 0., 1.)));
-    float3 r = reflect(-v, bent);
-    float al = pr * pr;
-    float so = clamp(pow(nv + ao, exp2(-16. * al - 1.)) - 1. + ao, 0., 1.);
-    float hor = min(1. + dot(r, mn), 1.); hor *= hor;
-    float3 spec = studio(r, pr, vis) * dfg(f0, 1. - pr, nv) * so * hor;
-
-    // The lacquer: a clear coat over the plate's own shape, not the cut's; what it reflects it takes from beneath.
-    float nvc = max(dot(mn, v), .02);
-    float Fc = (.04 + .96 * pow(1. - nvc, 5.)) * coat;
-    float3 col = spec * (1. - Fc) * (1. - Fc) + studio(reflect(-v, mn), .05, vis) * Fc;
-
-    // The hour's light, direct: anisotropic GGX (Burley's form) with its height-correlated visibility, Schlick's
-    // Fresnel; a sunray's highlight a bar square to the light, a turned ring's along it; shadowed by what stands up.
-    float3 h = normalize(hl + v);
-    float nl = max(dot(n, hl), 0.); float lh = max(dot(hl, h), .05);
-    float vh = hourShadow(p, hgt(p)) * mix(1., ao, .5);
-    float aa = al + .03;
-    float at = max(aa * (1. - an), .002); float ab = max(aa * (1. + an), .002);
-    float ToH = dot(t3, h); float BoH = dot(b3, h); float NoH = dot(n, h);
-    float a2 = at * ab;
-    float3 vv = float3(ab * ToH, at * BoH, a2 * NoH);
-    float w2 = a2 / dot(vv, vv);
-    float D = a2 * w2 * w2 / PI;
-    float lv = nl * length(float3(at * dot(t3, v), ab * dot(b3, v), nv));
-    float ll = nv * length(float3(at * dot(t3, hl), ab * dot(b3, hl), nl));
-    float V = clamp(.5 / max(lv + ll, .0001), 0., 8.);
-    float3 Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
-    float3 direct = min(D * V, 60.) * Fr * (1. - Fc);
-    float Dc = .0144 / (PI * pow(max(dot(mn, h), 0.) * max(dot(mn, h), 0.) * (.0144 - 1.) + 1., 2.));
-    direct += Dc * .25 / (lh * lh) * (.04 + .96 * pow(1. - lh, 5.)) * coat;
-    col += direct * hc * nl * vh * 1.4;
+    if (mirror > .01) {
+        // The applied pieces: polished bevels, their tops brushed across (as a watchmaker finishes them), white gold
+        // on the lacquer, blued steel on the silver. The rims, chamfers and bezels polished rhodium.
+        float slope = length(mn.xy) / mn.z;
+        float3 rhodium = float3(.69, .69, .67);
+        float3 m = float3(0.);
+        if (pieceShare > .01) {
+            float top = 1. - smoothstep(.12, .45, slope);
+            float nv = max(dot(n, v), .02);
+            float3 f0 = darkMode < .5 ? mix(blue0, blue60, smoothstep(.95, .5, nv)) : rhodium;
+            m += pieceShare * finish(p, n, mn, v, float2(-t2.y, t2.x), f0, mix(.07, .32, top), .75 * top, 0., ao, vis, vh3);
+        }
+        if (pieceShare < .99) m += (1. - pieceShare) * finish(p, n, mn, v, t2, rhodium, .045, 0., 0., ao, vis, vh3);
+        col += mirror * m;
+    }
 
     return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
 }
