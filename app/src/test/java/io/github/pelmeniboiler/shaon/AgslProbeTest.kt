@@ -81,6 +81,10 @@ class AgslProbeTest {
         catch (t: Throwable) { report.append("plate: ").append(t.message).append('\n') }
         try { RuntimeShader(Plate.HAND); report.append("hand: compiles\n") }
         catch (t: Throwable) { report.append("hand: ").append(t.message).append('\n') }
+        try { RuntimeShader(Plate.ENAMEL); report.append("enamel: compiles\n") }
+        catch (t: Throwable) { report.append("enamel: ").append(t.message).append('\n') }
+        try { RuntimeShader(Plate.CASE); report.append("case: compiles\n") }
+        catch (t: Throwable) { report.append("case: ").append(t.message).append('\n') }
         File(dir, "agsl-probe.txt").writeText(report.toString())
         println(report)
     }

@@ -76,8 +76,13 @@ object Face {
     const val R = 104f
     private const val GUILLOCHE = 66.5f; private const val RING = 83f
     val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 5.5f
-    /** The lunisolar slot: milled in an arc about the dial's centre, round at its ends, the sky wheel under it. */
+    /**
+     * The lunisolar window: a wedge, an annular sector about the dial's centre over the top, its sides running
+     * straight toward the centre, [SLOT_W] radians either side of straight up; its corners rounded only as far as
+     * the cutter that mills it (a 0.3 mm end mill leaves 0.16 mm). The enamel sky disc turns under it.
+     */
     const val SLOT_R0 = 44f; const val SLOT_R1 = 62f; const val SLOT_MID = 53f; const val SLOT_HALF = 9f
+    const val SLOT_W = 1.05f; private const val SLOT_CORNER = .9f
     /** The windows: date and month side by side over the centre, the year under it: centre, half-width, half-height. */
     val DATE = floatArrayOf(14.5f, -24f, 7.5f, 5.2f); val MONTH = floatArrayOf(-7.5f, -24f, 12.5f, 5.2f)
     val YEAR = floatArrayOf(0f, 37.5f, 11.5f, 4.8f)
@@ -98,7 +103,7 @@ object Face {
         for ((i, g) in GEMS.take(8).withIndex()) { a[i * 4] = g.first; a[i * 4 + 1] = g.second; a[i * 4 + 2] = g.third }
     }
 
-    private class Baked(val key: String, val plate: Bitmap, val rays: Bitmap, val rings: Bitmap, val bevels: List<Bitmap>, val holes: Bitmap, val glow: Bitmap,
+    private class Baked(val key: String, val plate: Bitmap, val rays: Bitmap, val rings: Bitmap, val bevels: List<Bitmap>, val holes: Bitmap,
                         /** What is printed on the plate, and its shadow on the page: over the shaded plate. */
                         val over: Bitmap,
                         /** The plate's G-buffer for [Plate]'s shader (Android 13 on): what each place is, not how it looks. */
@@ -117,6 +122,11 @@ object Face {
 
     /** Whether this frame's plate was lit by [Plate]'s shader: then the hands are lit by its light too. */
     private var gpu = false
+
+    /** The room's and the hour's light for this frame, for the shaders drawn before the plate (the sky disc). */
+    fun lights(light: Sky.Light, col: Colors, tilt: FloatArray) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) Plate.setLights(L, F, light, lin(col.base), col.dark, tilt)
+    }
 
     /**
      * The plate, lit: by [Plate]'s shader where the canvas runs one (Android 13 on, drawn by the GPU), the studio
@@ -143,24 +153,27 @@ object Face {
         val qx = abs(x - b[0]) - b[2] + r; val qy = abs(y - b[1]) - b[3] + r
         return hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - r
     }
-    /** The slot: an annulus over the top half, its ends rounded about the horizon. */
-    private fun sdSlot(x: Float, y: Float): Float =
-        if (y <= 0) abs(hypot(x, y) - SLOT_MID) - SLOT_HALF
-        else min(hypot(x - SLOT_MID, y), hypot(x + SLOT_MID, y)) - SLOT_HALF
+    /** The wedge: inside its two arcs and its two straight sides, the corners rounded by the cutter. */
+    private fun sdSlot(x: Float, y: Float): Float {
+        val rho = hypot(x, y)
+        val a = abs(atan2(x, -y))
+        val dr = abs(rho - SLOT_MID) - SLOT_HALF
+        val ds = rho * sin((a - SLOT_W).coerceIn((-PI / 2).toFloat(), (PI / 2).toFloat()))
+        val qx = dr + SLOT_CORNER; val qy = ds + SLOT_CORNER
+        return hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - SLOT_CORNER
+    }
     private fun sdDay(x: Float, y: Float): Float {
         val rho = hypot(x, y); val a = abs(atan2(y, x) - (PI / 2).toFloat())
         return max(abs(rho - (DAY_R0 + DAY_R1) / 2) - (DAY_R1 - DAY_R0) / 2, (a - DAY_SPAN) * rho)
     }
     fun sdHoles(x: Float, y: Float) = min(min(sdSlot(x, y), sdDay(x, y)), min(sdBox(x, y, DATE), min(sdBox(x, y, MONTH), sdBox(x, y, YEAR))))
 
-    /** The slot as a path, to clip the sky wheel to, [grow] wider all round (so that the clip's hard edge lies under the plate's smooth one). */
+    /** The window as a path, to clip the sky disc to, [grow] wider all round (so that the clip's hard edge lies under the plate's smooth one). */
     fun slotPath(grow: Float = 0f) = Path().apply {
-        val hw = SLOT_HALF + grow
-        moveTo(SLOT_MID + hw, 0f)
-        arcTo(RectF(-SLOT_MID - hw, -SLOT_MID - hw, SLOT_MID + hw, SLOT_MID + hw), 0f, -180f)
-        arcTo(RectF(-SLOT_MID - hw, -hw, -SLOT_MID + hw, hw), 180f, -180f)
-        arcTo(RectF(-SLOT_MID + hw, -SLOT_MID + hw, SLOT_MID - hw, SLOT_MID - hw), 180f, 180f)
-        arcTo(RectF(SLOT_MID - hw, -hw, SLOT_MID + hw, hw), 180f, -180f)
+        val o = SLOT_R1 + grow; val i = SLOT_R0 - grow
+        val w = Math.toDegrees((SLOT_W + grow / SLOT_R0).toDouble()).toFloat()
+        arcTo(RectF(-o, -o, o, o), -90f - w, 2 * w, true)
+        arcTo(RectF(-i, -i, i, i), -90f + w, -2 * w)
         close()
     }
 
@@ -416,15 +429,7 @@ object Face {
             for (cc in listOf(cv, co)) cc.drawLine(sx + x(a, if (major) 15.2f else 16.6f), sy + y(a, if (major) 15.2f else 16.6f), sx + x(a, 18.3f), sy + y(a, 18.3f), ink)
         }
         fun mask(a: IntArray) = Bitmap.createBitmap(a, px, px, Bitmap.Config.ARGB_8888).extractAlpha()
-        // The slot's glow: its shape, softened far, for the light it throws onto the plate around it.
-        // The slot's glow: its shape softened, the slot itself taken out (the sky is its own light): a halo on the plate about it.
-        val glow = silhouette(px / 2, max(2, px / 120)) { p, cvs, s -> cvs.save(); cvs.scale(s / 220f, s / 220f); cvs.translate(110f, 110f); cvs.drawPath(slotPath(.6f), p); cvs.restore() }
-        Canvas(glow).apply {
-            val s = glow.width
-            scale(s / 220f, s / 220f); translate(110f, 110f)
-            drawPath(slotPath(-.2f), Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
-        }
-        return Baked(key, out, mask(rays), mask(rings), bev.map { mask(it) }, mask(holes), glow.extractAlpha(), over, gbuf)
+        return Baked(key, out, mask(rays), mask(rings), bev.map { mask(it) }, mask(holes), over, gbuf)
     }
 
     private fun lin(c: Int) = floatArrayOf(((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f).also { for (i in 0..2) it[i] = it[i] * it[i] }
@@ -606,25 +611,12 @@ object Face {
 
     private val hp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    /**
-     * Over the wheels, under the plate: the plate's edge shading what turns beneath. The sky wheel
-     * is lit from within, a light of its own, so by [day] the shade over it is faint.
-     */
-    fun under(cv: Canvas, c: Context, size: Int, day: Float) {
+    /** Over the wheels, under the plate: the plate's edge shading what turns beneath, the sky disc as much as the drums. */
+    fun under(cv: Canvas, c: Context, size: Int) {
         val bk = baked(c, size)
-        hp.shader = null; hp.color = Ui.alpha(0xFF000000.toInt(), 1f - .6f * day)
+        hp.shader = null; hp.color = 0xFF000000.toInt()
         cv.drawBitmap(bk.holes, null, RectF(-110f, -110f, 110f, 110f), hp)
         hp.color = 0xFF000000.toInt()
-    }
-
-    private val screen = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SCREEN) }
-
-    /** The light the sky wheel throws through its slot onto the plate around it (and into its chamfer), as bright as the sky is: [glow] its colour, [amount] 0 to 1. */
-    fun slotGlow(cv: Canvas, c: Context, size: Int, glow: Int, amount: Float) {
-        if (amount < .01f) return
-        val bk = baked(c, size)
-        screen.color = Ui.alpha(glow, (.6f * amount).coerceAtMost(1f))
-        cv.drawBitmap(bk.glow, null, RectF(-110f, -110f, 110f, 110f), screen)
     }
 
     /**
@@ -635,13 +627,8 @@ object Face {
      */
     fun sheen(cv: Canvas, c: Context, size: Int, light: Sky.Light, col: Colors, shaded: Boolean = false) {
         val bk = baked(c, size)
-        if (shaded) {
-            // The shader has the grooves, the bevels and the gloss; only the sky's light from the slot is left.
-            hp.shader = RadialGradient(0f, -SLOT_MID, 120f, intArrayOf(Ui.alpha(light.color, .07f * light.strength), 0), null, Shader.TileMode.CLAMP)
-            cv.drawCircle(0f, 0f, R, hp)
-            hp.shader = null
-            return
-        }
+        // The shader has the grooves, the bevels and the gloss.
+        if (shaded) return
         val la = (-light.dirDeg).toFloat()
         val glint = Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .5f), (if (col.dark) .45f else .55f) * light.strength)
         val local = Matrix()
@@ -667,12 +654,10 @@ object Face {
             cv.drawRect(-110f, -110f, 110f, 110f, hp)
         }
         hp.shader = null; hp.color = 0xFF000000.toInt()
-        // The finish's broad reflection, toward the light; and the sky's light from the slot.
+        // The finish's broad reflection, toward the light.
         val la2 = Math.toRadians(light.dirDeg)
         val gx = (cos(la2) * 40).toFloat(); val gy = (-sin(la2) * 40).toFloat()
         hp.shader = RadialGradient(gx, gy, 95f, intArrayOf(Ui.alpha(0xFFFFFFFF.toInt(), if (col.dark) .06f else .04f), 0), null, Shader.TileMode.CLAMP)
-        cv.drawCircle(0f, 0f, R, hp)
-        hp.shader = RadialGradient(0f, -SLOT_MID, 120f, intArrayOf(Ui.alpha(light.color, .07f * light.strength), 0), null, Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, R, hp)
         hp.shader = null
     }

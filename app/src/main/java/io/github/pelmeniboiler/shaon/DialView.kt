@@ -225,9 +225,14 @@ class DialView(c: Context) : View(c) {
         val phase = Zmanim.moonPhase(t)
         val k = calendar(t)
         val night = (1 - Sky.smooth(-.15f, .12f, sin(Math.toRadians(sun)).toFloat()))
+        val light = Sky.light(sun, phase)
+        val warm = k.scene.flames.coerceAtMost(9) / 9f * night
+        val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
+        Face.lights(lit, col, tilt)
+        // The enamel sky disc under its window, and the day's scene before it.
         cv.save()
         cv.clipPath(Face.slotPath(1.2f))
-        Sky.draw(cv, Face.SLOT_R0, Face.SLOT_R1, Face.SLOT_MID, .62f, sun, Lunisolar.moon(sun), phase, ms)
+        Enamel.draw(cv, px, sun, phase, cv.isHardwareAccelerated)
         Scene.draw(cv, k.scene, sun, phase, ms)
         cv.restore()
         // The wheels, under the plate.
@@ -239,15 +244,8 @@ class DialView(c: Context) : View(c) {
             Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f)
             Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f)
         }
-        val day = Sky.smooth(-.12f, .25f, sin(Math.toRadians(sun)).toFloat())
-        Face.under(cv, context, px, day)
-        val light = Sky.light(sun, phase)
-        val warm = k.scene.flames.coerceAtMost(9) / 9f * night
-        val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
+        Face.under(cv, context, px)
         val shaded = Face.plate(cv, context, px, lit, col, bmp, tilt)
-        // The sky wheel's own light, spilling out of its slot onto the plate: strong by day, the moon's faint at night.
-        val illum = ((1 - cos(phase * 2 * Math.PI)) / 2).toFloat()
-        Face.slotGlow(cv, context, px, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .4f else .7f) + (1 - day) * .12f * illum + warm * .3f)
         Face.sheen(cv, context, px, lit, col, shaded)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()

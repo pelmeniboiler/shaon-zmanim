@@ -399,6 +399,60 @@ half4 main(float2 p) {
 }
 """
 
+    /**
+     * The enamel sky disc, lit: a picture of the fired colour (paint) and of the gold on it (goldm: alpha its
+     * coverage, red and green its facets' normal in the disc's frame, blue 1 where it is applied and 0 where it is
+     * foil under the enamel), both in the disc's frame, turned by rot. Enamel is glass over pigment: the pigment lit
+     * by the room it sees, the glass's gloss mirroring the room by Fresnel at f0 .04; its fired face a little domed
+     * across the band. The applied gold a polished metal; the foil seen through the glass.
+     */
+    internal const val ENAMEL = COMMON + """
+uniform shader paint; uniform shader goldm;
+uniform float rot; uniform float r0; uniform float r1;
+
+half4 main(float2 p) {
+    float c = cos(rot); float s = sin(rot);
+    float2 q = float2(c * p.x + s * p.y, -s * p.x + c * p.y);
+    half4 P = paint.eval(q); half4 G = goldm.eval(q);
+    float r = max(length(p), .001);
+    float u = clamp((r - .5 * (r0 + r1)) / (.5 * (r1 - r0)), -1.2, 1.2);
+    float3 n = normalize(float3(p / r * u * .1, 1.));
+    float3 v = normalize(up * 900. - float3(p, -3.));
+    float nv = max(dot(n, v), .02);
+    float3 alb = float3(P.rgb) / max(float(P.a), .004); alb *= alb;
+    float3 E = studio(n, 1., 1.) + hc * max(dot(n, hl), 0.) * 1.4;
+    float Fc = .04 + .96 * pow(1. - nv, 5.);
+    float3 gloss = studio(reflect(-v, n), .02, 1.) * Fc;
+    float3 h = normalize(hl + v);
+    float nh = max(dot(n, h), 0.); float lh = max(dot(hl, h), .05);
+    float D = .0009 / (PI * pow(nh * nh * (.0009 - 1.) + 1., 2.));
+    gloss += hc * min(D * .25 / (lh * lh), 40.) * (.04 + .96 * pow(1. - lh, 5.)) * max(dot(n, hl), 0.) * 1.4;
+    // Under the plate, the disc sees less of the room than the plate does.
+    float3 col = alb * E * .8 * (1. - Fc) + gloss;
+    float ga = float(G.a);
+    if (ga > .01) {
+        float2 gxy = float2(G.r, G.g) / ga * 2. - 1.;
+        float applied = float(G.b) / ga;
+        float2 gc = float2(c * gxy.x - s * gxy.y, s * gxy.x + c * gxy.y);
+        float3 gn = normalize(float3(gc, sqrt(max(1. - dot(gc, gc), .05))));
+        float3 au = float3(1., .78, .36);
+        float gnv = max(dot(gn, v), .02);
+        float3 g = studio(reflect(-v, gn), .08, 1.) * dfg(au, .92, gnv) * .9;
+        float3 h2 = normalize(hl + v);
+        float nh2 = max(dot(gn, h2), 0.); float lh2 = max(dot(hl, h2), .05);
+        float D2 = .002 / (PI * pow(nh2 * nh2 * (.002 - 1.) + 1., 2.));
+        g += hc * min(D2 * .25 / (lh2 * lh2), 40.) * (au + (1. - au) * pow(1. - lh2, 5.)) * max(dot(gn, hl), 0.) * 1.4;
+        // Foil lies under the glass: what reaches it, and comes back, is what the gloss let through.
+        float3 foil = g * (1. - Fc) * (1. - Fc) * .9 + gloss;
+        col = mix(col, mix(foil, g, step(.5, applied)), clamp(ga, 0., 1.));
+    }
+    return half4(half3(sqrt(shoulder(max(col, 0.)))), 1.);
+}
+"""
+
+    /** Sets the room and the hour's light (as Plate.draw last worked them out) on another of the dial's shaders. */
+    fun light(s: RuntimeShader) = lightsOn(s)
+
     private var caseShader: RuntimeShader? = null
 
     /** The case, drawn about the dial (centred at 0, 0): from radius [rIn] to [rOut], [h] above the plate; [page] what lies about it. */
@@ -453,6 +507,24 @@ half4 main(float2 p) {
             }
             bound = g
         }
+        setLights(key, fill, light, base, dark, tilt)
+        lightsOn(s)
+        s.setFloatUniform("base", base[0], base[1], base[2])
+        s.setFloatUniform("metal", metal[0], metal[1], metal[2])
+        s.setFloatUniform("lacq", lacquer[0], lacquer[1], lacquer[2])
+        s.setFloatUniform("darkMode", if (dark) 1f else 0f)
+        s.setFloatUniform("gem", Face.gemUniform())
+        s.setFloatUniform("diamond", if (dark) 1f else 0f)
+        paint.shader = s
+        cv.drawRect(-110f, -110f, 110f, 110f, paint)
+    }
+
+    /**
+     * Works out the room and the hour's light for this frame, tipped with the phone: the softbox [key] and the
+     * window [fill], the hour's [light], blued steel's colour, and what a sideways wall sees ([base] the dial's).
+     * The plate's draw does this itself; the sky disc, drawn before the plate, asks for it first.
+     */
+    fun setLights(key: FloatArray, fill: FloatArray, light: Sky.Light, base: FloatArray, dark: Boolean, tilt: FloatArray) {
         fun put(name: String, v: FloatArray) { lights[name] = v }
         fun frame(d: FloatArray, du: String, dv: String) {
             val u = nrm(cross(d, floatArrayOf(0f, 0f, 1f))); val v = cross(u, d); put(du, u); put(dv, v)
@@ -473,15 +545,6 @@ half4 main(float2 p) {
         put("floorC", if (dark) floatArrayOf(base[0] * .5f + .01f, base[1] * .5f + .01f, base[2] * .5f + .015f)
             else floatArrayOf(base[0] * .85f, base[1] * .85f, base[2] * .85f))
         put("caseC", floatArrayOf(.42f, .42f, .43f))
-        lightsOn(s)
-        s.setFloatUniform("base", base[0], base[1], base[2])
-        s.setFloatUniform("metal", metal[0], metal[1], metal[2])
-        s.setFloatUniform("lacq", lacquer[0], lacquer[1], lacquer[2])
-        s.setFloatUniform("darkMode", if (dark) 1f else 0f)
-        s.setFloatUniform("gem", Face.gemUniform())
-        s.setFloatUniform("diamond", if (dark) 1f else 0f)
-        paint.shader = s
-        cv.drawRect(-110f, -110f, 110f, 110f, paint)
     }
 
     private val hands = HashMap<Int, RuntimeShader>()
