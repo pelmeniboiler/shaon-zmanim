@@ -78,9 +78,9 @@ class AgslProbeTest {
         }
         // The dial's own shader: that it compiles, and if not, why.
         try { RuntimeShader(Plate.SRC); report.append("plate: compiles\n") }
+        catch (t: Throwable) { report.append("plate: ").append(t.message).append('\n') }
         try { RuntimeShader(Plate.HAND); report.append("hand: compiles\n") }
         catch (t: Throwable) { report.append("hand: ").append(t.message).append('\n') }
-        catch (t: Throwable) { report.append("plate: ").append(t.message).append('\n') }
         File(dir, "agsl-probe.txt").writeText(report.toString())
         println(report)
     }
