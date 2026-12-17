@@ -15,20 +15,27 @@ import kotlin.math.sqrt
 /**
  * The plate lit on the GPU, every pixel every frame (Android 13 on). [Face] bakes what each place is: the cut's
  * normal, and how much the grooves within a pixel scatter (the length of their mean normal, as Toksvig has it), the
- * plate's own normal under the cut, its occlusion and the key light's shadow, and its finish; this shader lights it.
+ * plate's own normal under the cut, its occlusion, the key light's shadow, its heights, and its finish; this shader
+ * lights it, after Filament's model (google.github.io/filament).
  *
- * Two lights. The studio, as the bake had it: a grey room, a softbox, a fill and the dark of the camera, reflected
- * by each finish. And the hour's light, from its own side, as a small area light: anisotropic GGX on the grooves (a
- * groove is smooth along its length and rough across it, so a turned ring's highlight runs out along a radius and
- * a sunray's round the dial), Schlick's Fresnel, and on the lacquer a clear coat over the plate's own shape.
+ * Every finish on a dial is a metal, so there is no diffuse: silvered plate, white gold, rhodium, blued steel, each
+ * reflecting by its own colour (f0; blued steel's from its oxide film, Film). The room is a photographer's: a white
+ * tent with the lens looking down through it, a softbox, a window; it is reflected by the split sum (the studio
+ * prefiltered by roughness, times Lazarov's analytic DFG), along Filament's bent normal where the grooves stretch
+ * the lobe, with Lagarde's specular occlusion and a horizon term. Lacquer is a clear coat over the plate's own shape.
+ * The hour's light is direct: Burley's anisotropic GGX, the height-correlated visibility, Schlick's Fresnel, and
+ * soft shadows marched over the heights. The camera is a little way off, so a flat surface sees a spread of room.
  */
 @TargetApi(33)
 object Plate {
     internal const val SRC = """
 uniform shader g1; uniform shader g2; uniform shader g3; uniform shader g4; uniform shader g5;
 uniform float3 L; uniform float3 F; uniform float3 hl; uniform float3 hc;
-uniform float3 Lu; uniform float3 Lv; uniform float3 Fu; uniform float3 Fv;
+uniform float3 Lu; uniform float3 Lv; uniform float3 Fu; uniform float3 Fv; uniform float3 up;
 uniform float3 base; uniform float3 metal; uniform float darkMode;
+uniform float3 blue0; uniform float3 blue60;
+
+const float PI = 3.14159265;
 
 /** A rectangular light seen in direction r: its frame (d toward it, u and v across), half-sizes, how soft its edge. */
 float panel(float3 r, float3 d, float3 u, float3 v, float2 hs, float w) {
@@ -40,32 +47,40 @@ float panel(float3 r, float3 d, float3 u, float3 v, float2 hs, float w) {
 }
 
 /**
- * The studio, as a finish of roughness [rough] reflects it in direction r: a grey room, lighter overhead; the
- * softbox toward the key, a rectangle brightest at its middle; a window opposite, its glazing bars across it;
- * and straight back, the dark of the camera.
+ * The studio a watch is photographed in, as radiance from direction r (linear; white card about 1), prefiltered for
+ * a finish of perceptual roughness pr (its edges widen, its peaks fall, its energy kept), sh the key's shadow there:
+ * a white tent all round and over, brightest overhead, the dark room below its hem; the lens looking down through
+ * a small hole in its top; a softbox through the tent toward the key; a window with its bars opposite.
  */
-float env(float3 r, float rough, float sh, float dark) {
-    float room = .15 + .2 * clamp(r.z, -1., 1.);
-    float w = .04 + rough * .9;
+float3 studio(float3 r, float pr, float sh) {
+    float w = .03 + pr * .9;
+    float blur = 1. / (1. + pr * 2.5);
+    float z = dot(r, up);
+    float tent = mix(.06, .8, smoothstep(-.15 - pr * .5, .35 + pr * .3, z)) + .22 * smoothstep(.55, 1., z);
+    float lens = 1. - .93 * smoothstep(cos(.1 + pr * .7), cos(.045), z);
     float cl = max(dot(r, L), .02);
     float2 q = float2(dot(r, Lu), dot(r, Lv)) / cl;
-    float soft = 3.4 * panel(r, L, Lu, Lv, float2(.36, .26), w) * (1. - .5 * dot(q, q)) / (1. + rough * 3.);
+    float soft = 5. * panel(r, L, Lu, Lv, float2(.36, .26), w) * (1. - .45 * dot(q, q)) * blur * sh;
     float clf = max(dot(r, F), .02);
     float2 qf = float2(dot(r, Fu), dot(r, Fv)) / clf;
-    float bars = 1. - .85 * (1. - smoothstep(.012, .03 + rough, abs(qf.x))) - .85 * (1. - smoothstep(.012, .03 + rough, abs(qf.y)));
-    float fill = 1.1 * panel(r, F, Fu, Fv, float2(.3, .22), w) * clamp(bars, 0., 1.) / (1. + rough * 2.);
-    float cam = smoothstep(.9 - rough * .25, .997, r.z);
-    return (room + soft * sh + fill) * (1. - dark * cam);
+    float bars = 1. - .85 * (1. - smoothstep(.012, .03 + pr, abs(qf.x))) - .85 * (1. - smoothstep(.012, .03 + pr, abs(qf.y)));
+    float win = 2. * panel(r, F, Fu, Fv, float2(.3, .22), w) * clamp(bars, 0., 1.) * blur;
+    return tent * lens * float3(1., .99, .97) + soft * float3(1., .98, .95) + win * float3(.88, .95, 1.08);
+}
+
+/** The split sum's DFG term, Lazarov's analytic fit (as Narkowicz gives it): how much of the prefiltered light a finish returns. */
+float3 dfg(float3 f0, float gloss, float nv) {
+    float4 p0 = float4(.5745, 1.548, -.02397, 1.301);
+    float4 p1 = float4(.5753, -.2511, -.02066, .4755);
+    float4 t = gloss * p0 + p1;
+    float bias = clamp(t.x * min(t.y, exp2(-7.672 * nv)) + t.z, 0., 1.);
+    float delta = clamp(t.w, 0., 1.);
+    float scale = delta - bias;
+    bias *= clamp(50. * f0.y, 0., 1.);
+    return f0 * scale + bias;
 }
 
 float3 un(half4 c) { return float3(c.rgb) / max(float(c.a), .004); }
-
-/** GGX's distribution, anisotropic: at along the groove, ab across it. */
-float ggx(float th, float bh, float nh, float at, float ab) {
-    float d = th * th / (at * at) + bh * bh / (ab * ab) + nh * nh;
-    return 1. / (3.14159 * at * ab * d * d);
-}
-
 float hgt(float2 q) { return float(g5.eval(q).r) * 10. - 8.; }
 
 /** The hour's light at p, over the heights toward it: soft, wider the further what casts it. */
@@ -82,8 +97,8 @@ float hourShadow(float2 p, float h0) {
 
 /** Highlights roll off, as film and eyes take them, instead of clipping flat. */
 float3 shoulder(float3 x) {
-    float3 k = .78 + .22 * (1. - exp(-(x - .78) / .22));
-    return mix(x, k, step(.78, x));
+    float3 k = .8 + .2 * (1. - exp(-(x - .8) / .2));
+    return mix(x, k, step(.8, x));
 }
 
 half4 main(float2 p) {
@@ -97,38 +112,12 @@ half4 main(float2 p) {
     float2 mxy = b.xy * 2. - 1.;
     float3 mn = normalize(float3(mxy, sqrt(max(1. - dot(mxy, mxy), .0001))));
     float ao = b.z; float vis = c.x; float rough = c.y * .6; float mirror = c.z;
-    float aniso = d.x; float crest = d.y; float dk = d.z;
-    float rr = rough + .5 * spread;
+    float aniso = d.x; float crest = d.y;
 
-    float3 r = float3(2. * n.z * n.xy, 2. * n.z * n.z - 1.);
-    float3 rm = float3(2. * mn.z * mn.xy, 2. * mn.z * mn.z - 1.);
-    float ndl = max(dot(n, L), 0.); float ndf = max(dot(n, F), 0.);
-    float diff = .5 * ao + 1.05 * ndl * vis + .3 * ndf;
-    float cup = darkMode > .5 ? 1. - smoothstep(.16, .28, rough) : 1. - smoothstep(.2, .5, rough);
+    // The camera, a little way above the dial (so a flat surface still sees a spread of the room), tipped with it.
+    float3 v = normalize(up * 900. - float3(p, 0.));
 
-    float3 plate; float3 albedo;
-    if (darkMode > .5) {
-        // Flinqué: the cut metal through translucent lacquer, deeper in colour where the lacquer lies thicker.
-        float shine = env(r, rr, vis, .6) * ao;
-        float depth = 1.6 + 1.8 * (1. - crest);
-        float3 tint = pow(clamp(base, .002, 1.), float3(depth * .5));
-        plate = (metal * shine * tint * .85 + base * diff * .25) * mix(1., .8, cup) + .05 * env(rm, .02, vis, .6) + .02;
-        albedo = base * .3 + metal * tint * .4;
-    } else {
-        // Silvered opaline under a thin lacquer; the counters' floors burnished, a shade greyer.
-        float spec = env(r, rr, vis, .6) * ao;
-        float tone = (.94 + .08 * crest) * mix(1., .88, cup);
-        plate = base * tone * (diff * mix(.62, .42, cup) + spec * mix(.34, .6, cup)) + .045 * env(rm, .02, vis, .6);
-        albedo = base * tone * .62;
-    }
-    // Polished white gold: a mirror of the studio.
-    float e = env(r, rr, vis, dk) * ao;
-    float3 polished = mix(.86, .82, smoothstep(.05, .09, rough)) * e * float3(.98, 1., 1.03);
-    float3 col = mix(plate, polished, mirror);
-
-    // The hour's light, low across the dial: the grooves' way about a counter's centre, round the chapter ring,
-    // out along the centre's rays (so a sunray's highlight is a bar across the dial, square to the light, and a
-    // turned ring's runs along it); and what stands up casts its shadow from it.
+    // The grooves' way: about a counter's centre, round the chapter ring, out along the centre's rays.
     float2 t2 = float2(1., 0.);
     float2 s0 = p - float2(-35., 30.); float2 s1 = p - float2(35., 30.);
     if (dot(s0, s0) < 400.) t2 = float2(-s0.y, s0.x);
@@ -136,29 +125,70 @@ half4 main(float2 p) {
     else if (dot(p, p) < 66.5 * 66.5) t2 = p;
     else t2 = float2(-p.y, p.x);
     t2 = length(t2) > .001 ? normalize(t2) : float2(1., 0.);
+
+    // What each place is made of. The applied pieces: polished bevels, their tops brushed across (as a watchmaker
+    // finishes them), white gold on the lacquer, blued steel on the silver. The rims and chamfers polished; the plate
+    // silvered and grained under lacquer, or on the dark dial the cut metal under a tinted lacquer (flinqué).
+    float slope = length(mn.xy) / mn.z;
+    float piece = mirror * step(.07, rough);
+    float top = piece * (1. - smoothstep(.12, .45, slope));
+    float pr = clamp(rough + .5 * spread, .03, 1.);
+    float an = aniso;
+    if (piece > .5) { pr = mix(.07, .32, top); an = .75 * top; t2 = normalize(float2(-t2.y, t2.x)); }
+    else if (mirror > .5) { pr = .045; an = 0.; }
     float3 t3 = normalize(float3(t2, 0.) - n * dot(n, float3(t2, 0.)));
     float3 b3 = cross(n, t3);
-    float3 h = normalize(hl + float3(0., 0., 1.));
+    float nv = max(dot(n, v), .02);
+
+    float3 f0;
+    float coat = 0.;
+    float3 rhodium = float3(.69, .69, .67);
+    if (mirror > .5) {
+        if (piece > .5 && darkMode < .5) f0 = mix(blue0, blue60, smoothstep(.95, .5, nv));
+        else f0 = rhodium;
+    } else if (darkMode > .5) {
+        float depth = 1.1 + 1.4 * (1. - crest);
+        f0 = metal * pow(clamp(base, .002, 1.), float3(depth));
+        coat = 1.;
+    } else {
+        f0 = clamp(base * 1.14, 0., .96);
+        coat = 1.;
+    }
+
+    // The room, mirrored: along the bent normal for the grooves (Filament's anisotropic lookup), the lobe stretched across them.
+    float3 aT = cross(t3, v); float3 aN = normalize(cross(aT, t3));
+    float3 bent = normalize(mix(n, aN, clamp(an * .8, 0., 1.)));
+    float3 r = reflect(-v, bent);
+    float al = pr * pr;
+    float so = clamp(pow(nv + ao, exp2(-16. * al - 1.)) - 1. + ao, 0., 1.);
+    float hor = min(1. + dot(r, mn), 1.); hor *= hor;
+    float3 spec = studio(r, pr, vis) * dfg(f0, 1. - pr, nv) * so * hor;
+
+    // The lacquer: a clear coat over the plate's own shape, not the cut's; what it reflects it takes from beneath.
+    float nvc = max(dot(mn, v), .02);
+    float Fc = (.04 + .96 * pow(1. - nvc, 5.)) * coat;
+    float3 col = spec * (1. - Fc) * (1. - Fc) + studio(reflect(-v, mn), .05, vis) * Fc;
+
+    // The hour's light, direct: anisotropic GGX (Burley's form) with its height-correlated visibility, Schlick's
+    // Fresnel; a sunray's highlight a bar square to the light, a turned ring's along it; shadowed by what stands up.
+    float3 h = normalize(hl + v);
     float nl = max(dot(n, hl), 0.); float lh = max(dot(hl, h), .05);
-    float vh = hourShadow(p, hgt(p)) * ao;
-    // Its size widens every lobe a little: it is a window or a lamp, not a point.
-    float al = rr * rr + .05;
-    float at = max(al * (1. - .85 * aniso), .004); float ab = min(al * (1. + 4. * aniso), 1.);
-    float D = ggx(dot(t3, h), dot(b3, h), dot(n, h), at, ab);
-    float f0 = mix(darkMode > .5 ? .55 : .5, .9, mirror);
-    float Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
-    float spec = min(D * Fr / (4. * lh * lh), 24.) * nl;
-    float3 hx = hc * vh * (spec * mix(1.1, .35, mirror) + (1. - mirror) * nl * .55 * albedo);
-    // The lacquer's clear coat, over the plate's own shape, not the cut's.
-    float Dc = ggx(0., 0., max(dot(mn, h), 0.), .12, .12);
-    float Fc = .04 + .96 * pow(1. - lh, 5.);
-    hx += hc * vh * min(Dc * Fc / (4. * lh * lh), 24.) * max(dot(mn, hl), 0.) * (1. - mirror) * .2;
-    // Where the hour's light does not reach, the studio is dimmed a little too: the room is darker on that side.
-    // The lamps are near: the dial is brighter on their side, falling off across it.
-    float fall = 1. + .14 * dot(p / 104., normalize(L.xy)) + .1 * dot(p / 104., normalize(hl.xy));
-    // Exposed as a photograph of a watch is, for the highlights: the silver a light grey, so the light on it shows.
-    float expo = darkMode > .5 ? 1. : mix(.76, 1., mirror);
-    col = col * expo * fall * (.88 + .12 * vh) + hx;
+    float vh = hourShadow(p, hgt(p)) * mix(1., ao, .5);
+    float aa = al + .03;
+    float at = max(aa * (1. - an), .002); float ab = max(aa * (1. + an), .002);
+    float ToH = dot(t3, h); float BoH = dot(b3, h); float NoH = dot(n, h);
+    float a2 = at * ab;
+    float3 vv = float3(ab * ToH, at * BoH, a2 * NoH);
+    float w2 = a2 / dot(vv, vv);
+    float D = a2 * w2 * w2 / PI;
+    float lv = nl * length(float3(at * dot(t3, v), ab * dot(b3, v), nv));
+    float ll = nv * length(float3(at * dot(t3, hl), ab * dot(b3, hl), nl));
+    float V = clamp(.5 / max(lv + ll, .0001), 0., 8.);
+    float3 Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
+    float3 direct = min(D * V, 60.) * Fr * (1. - Fc);
+    float Dc = .0144 / (PI * pow(max(dot(mn, h), 0.) * max(dot(mn, h), 0.) * (.0144 - 1.) + 1., 2.));
+    direct += Dc * .25 / (lh * lh) * (.04 + .96 * pow(1. - lh, 5.)) * coat;
+    col += direct * hc * nl * vh * 1.4;
 
     return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
 }
@@ -210,6 +240,11 @@ half4 main(float2 p) {
         s.setFloatUniform("base", base[0], base[1], base[2])
         s.setFloatUniform("metal", metal[0], metal[1], metal[2])
         s.setFloatUniform("darkMode", if (dark) 1f else 0f)
+        val u = tilted(floatArrayOf(0f, 0f, 1f), tilt)
+        s.setFloatUniform("up", u[0], u[1], u[2])
+        // Blued steel's reflectance, worked out from its oxide film (Film), face on and 60° off.
+        val b0 = Film.rgb(0f); val b60 = Film.rgb(60f)
+        s.setFloatUniform("blue0", b0[0], b0[1], b0[2]); s.setFloatUniform("blue60", b60[0], b60[1], b60[2])
         paint.shader = s
         cv.drawRect(-110f, -110f, 110f, 110f, paint)
     }
