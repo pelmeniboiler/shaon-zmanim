@@ -80,6 +80,45 @@ the plate's shade, darker than the plate, the opening's upper edge throwing a th
 slides into a window along its disc's arc. (They were drums on horizontal axles; see Scale for why that can't
 be.) *Drawn:* `Face.drum` (now a disc), `Face.dayWheel`.
 
+**The big date.** The date is read as a Hebrew date is, the date then the month, so from the right: the tens,
+the units, then the month. The tens and units stand in two windows side by side, as in Lange's outsize date,
+because one disc carrying thirty dates would be 21 mm across (see Scale). The letters are bare, with no
+geresh or gershayim, as the hours' numerals on the same dial are (יא, יב) and as a luach prints the days in its
+squares. That makes the date two letters, like the two digits of a big date: 15 and 16 are טו and טז, never
+written with the Name's letters.
+- *The units* are printed on a ring ten letters round: blank, then א to ט. (A big date's units are also ten:
+  0 to 9.)
+- *The tens* are on a star of six arms: blank, י, ט, י, כ, ל. The ט for 15 and 16 sits between two arms of י,
+  so the star only ever steps forward, as a calendar's wheels must.
+- *The program.* A program wheel gives the units a double step from ד to ו on the 15th (no ה after a ט) and
+  holds them on ז from the 16th to the 17th. At the end of a 29-day month it steps both discs on past their
+  last places.
+- *The mounting.* Both turn on one arbor 2.7 mm to the right of the tens window: the star on the arbor, the
+  ring riding round it, in the same plane, so the two letters stand at one depth. The star's arms have
+  parallel sides as wide as the window is tall, so at rest one fills the window. While it jumps, the
+  movement's plate shows dark in the gap between two arms.
+
+The frame round the pair is applied like the numerals: white gold, 0.17 mm proud, polished on its edges
+inside and out, with a bar 0.44 mm wide between the windows. *Drawn:* `Face.drum` with `arms`; the frame in
+the height map (`Face.geo`).
+
+**What lies at what depth.** Under the dial, the order is set by what passes under what:
+- *The sky ring* sits just under the dial. It is a ring, not a disc, so that its hole leaves room for the
+  calendar.
+- *The month disc and the big date's discs* sit under the sky ring. Both pass under the wedge, so they have to
+  be below it.
+
+So the calendar stands about a millimetre under the dial's face: 0.45 mm of dial, about 0.45 mm of enamelled
+ring, and the gaps. Tip the phone and each layer slides against its opening by its depth along the line of
+sight, the calendar about twice as far as the sky (`Face.parallax`).
+
+There is one conflict, which the dial already had: the weekday ring (radius 9.1 to 10.9 mm) and the sky ring
+(7.6 to 11.6 mm) both turn about the dial's centre, over the same radii. Whichever lies on top would show
+through the other's window, so as flat rings they can't both be made. It would take one of these:
+- the weekday window moved inside the sky ring's hole (with the year moved from there);
+- the weekday on a disc with its own arbor below the centre, its window an arc about that arbor;
+- the weekday shown another way, such as a hand.
+
 **Gems.** Sapphires on the silver dial, diamonds on the dark, round brilliant-cut, 0.64 mm across (chatzot's
 0.73 mm), set in polished gold bezels (chatons) with walls 0.08 mm thick, at the day's zmanim, clear of the
 raised ring's step and of the batons. *Drawn:* a facet model with Fresnel at the stone's index, light scattered inside
@@ -125,10 +164,14 @@ each part could be made at that size:
 | Printed tracks | lines 0.09 mm wide | Yes: pad printing holds lines of about 0.03 mm |
 | Hour hand | 16.4 mm long, 1.13 mm wide; cap 1.67 mm | Yes |
 | Counters' hands | 3.0 and 1.8 mm long, 0.16 to 0.36 mm wide; caps at least 0.5 mm | Yes: as small seconds' hands are |
-| Windows | date 2.7 × 1.9 mm, month 4.5 × 1.9, year 4.2 × 1.75; bevel 0.16 mm wide at 30° | Yes: milled, the bevel cut with a chamfer tool |
+| Windows | big date 2.0 × 2.4 mm each, month 4.5 × 1.9, year 4.2 × 1.75; bevel 0.16 mm wide at 30° | Yes: milled, the bevel cut with a chamfer tool |
+| Big date frame | 5.1 × 3.0 mm outside, 0.31 mm wide, 0.17 mm proud; bar 0.44 mm | Yes: stamped and polished like the numerals |
 | Day ring and its window | ring 18 to 22 mm across; window 6 × 1.8 mm | Yes |
-| Month disc | thirteen labels 2.2 mm apart: 9 mm across | Yes |
-| Date disc | thirty labels 2.2 mm apart: 21 mm across, on an arbor 10 mm to the window's right, so its far side would be outside the case | **No**, as one disc. A big date's two discs (tens and units, side by side, as Lange's outsize date) would fit; Hebrew's 15 and 16 (ט״ו, ט״ז) mean the tens disc needs a ט beside י, כ and ל, and a program wheel to step it |
+| Month disc | thirteen names on a circle 9 mm across; the disc, as long as the names are, 13.6 mm | Yes |
+| Date disc (before) | thirty labels 2.2 mm apart: 21 mm across, on an arbor 10 mm to the window's right, so its far side would be outside the case | **No**, as one disc. Now a big date |
+| Big date's units ring | ten letters on a circle 10.3 mm across; the ring 12.7 mm outside, 8.1 mm inside | Yes |
+| Big date's tens star | six arms, 8.1 mm across their tips, each 2.7 mm wide, inside the ring's hole | Yes: stamped, as Lange's tens cross is |
+| Program wheel | steps the units twice on the 15th, holds them on the 17th, jumps both at a 29-day month's end | Yes: as an annual calendar's program, simpler |
 | Year | three letters that change once a year | Yes: a disc for each letter, as IWC shows the year |
 | Calendar drums (before) | cylinders 2.8 mm round on horizontal axles, holding thirty labels where four fit | **No**: thirty labels would need a cylinder about 18 mm round. Now discs |
 | Sky window | a wedge 120° wide, 8.0 to 11.3 mm from the centre | Yes: milled |

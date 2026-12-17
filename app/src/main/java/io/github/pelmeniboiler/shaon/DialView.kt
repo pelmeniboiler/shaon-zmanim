@@ -255,8 +255,8 @@ class DialView(c: Context) : View(c) {
             Face.dayWheel(cv, context, dayW.pos(ms), col, skyShift)
             // The big date: the units' ring and the tens' star on one arbor to the right of the pair (docs/DIAL.md).
             val ua = Face.DATE_ARBOR + Face.TENS[0] - Face.UNITS[0]
-            Face.drum(cv, context, Face.UNITS, unitsL, unitsW.pos(ms), col, 15f, 1f, ua, shift = discShift)
-            Face.drum(cv, context, Face.TENS, tensL, tensW.pos(ms), col, 15f, 1f, Face.DATE_ARBOR, arms = 6, shift = discShift)
+            Face.drum(cv, context, Face.UNITS, unitsL, unitsW.pos(ms), col, 13.5f, 1f, ua, shift = discShift)
+            Face.drum(cv, context, Face.TENS, tensL, tensW.pos(ms), col, 13.5f, 1f, Face.DATE_ARBOR, arms = 6, shift = discShift)
             // The month's disc, thirteen names, on an arbor to the window's left.
             Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f, -1f, 25f, shift = discShift)
             Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f, shift = discShift)
