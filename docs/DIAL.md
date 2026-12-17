@@ -102,22 +102,27 @@ The frame round the pair is applied like the numerals: white gold, 0.17 mm proud
 inside and out, with a bar 0.44 mm wide between the windows. *Drawn:* `Face.drum` with `arms`; the frame in
 the height map (`Face.geo`).
 
-**What lies at what depth.** Under the dial, the order is set by what passes under what:
-- *The sky ring* sits just under the dial. It is a ring, not a disc, so that its hole leaves room for the
-  calendar.
-- *The month disc and the big date's discs* sit under the sky ring. Both pass under the wedge, so they have to
-  be below it.
+**What lies at what depth.** Under the dial, the order is set by what passes under what. A disc that passes
+under another's window has to lie below that disc, and two rings about one centre can't share radii:
+whichever lay on top would show through the other's window.
+- *The year's little discs* are at the bottom, just under the dial, 0.5 mm down. They are the only thing
+  there above the sky ring.
+- *The sky ring* comes next, 0.65 mm down. It is a ring, not a disc: 23 mm across, its hole 15 mm, leaving
+  the middle for the calendar.
+- *The month disc and the big date's discs* come next, 1.2 mm down. Both pass under the wedge, so they lie
+  below the sky ring.
+- *The weekday ring* is lowest, 1.4 mm down. It turns about the dial's centre inside the sky ring's hole
+  (radius 6.1 to 7.4 mm), and its band passes under the month's and date's windows, where their discs
+  cover it.
 
-So the calendar stands about a millimetre under the dial's face: 0.45 mm of dial, about half a millimetre of enamelled
-ring, and the gaps. Tip the phone and each layer slides against its opening by its depth along the line of
-sight, the calendar about twice as far as the sky (`Face.parallax`).
+The weekday ring used to sit over the same radii as the sky ring (9.1 to 10.9 mm), which no watch could do,
+so it moved inward and its window became the arc under the centre. The year moved down to where the weekday
+was. A weekday disc on its own arbor below the centre won't fit: seven weekday names need a circle some 12 mm
+across, and every centre for it near the bottom puts the ring through the hour hand's arbor or the
+counters'.
 
-There is one conflict, which the dial already had: the weekday ring (radius 9.1 to 10.9 mm) and the sky ring
-(7.6 to 11.6 mm) both turn about the dial's centre, over the same radii. Whichever lies on top would show
-through the other's window, so as flat rings they can't both be made. It would take one of these:
-- the weekday window moved inside the sky ring's hole (with the year moved from there);
-- the weekday on a disc with its own arbor below the centre, its window an arc about that arbor;
-- the weekday shown another way, such as a hand.
+Tip the phone and each layer slides against its opening by its depth along the line of sight: the weekday
+furthest, the year least (`Face.parallax`).
 
 **Gems.** Sapphires on the silver dial, diamonds on the dark, round brilliant-cut, 0.64 mm across (chatzot's
 0.73 mm), set in polished gold bezels (chatons) with walls 0.08 mm thick, at the day's zmanim, clear of the
@@ -164,15 +169,15 @@ each part could be made at that size:
 | Printed tracks | lines 0.09 mm wide | Yes: pad printing holds lines of about 0.03 mm |
 | Hour hand | 16.4 mm long, 1.13 mm wide; cap 1.67 mm | Yes |
 | Counters' hands | 3.0 and 1.8 mm long, 0.16 to 0.36 mm wide; caps at least 0.5 mm | Yes: as small seconds' hands are |
-| Windows | big date 2.0 × 2.4 mm each, month 4.5 × 1.9, year 4.2 × 1.75; bevel 0.16 mm wide at 30° | Yes: milled, the bevel cut with a chamfer tool |
+| Windows | big date 2.0 × 2.4 mm each, month 4.5 × 1.9, year 4.2 × 1.7, weekday an arc 1.3 mm tall and 4.7 mm long at its middle; bevel 0.16 mm wide at 30° | Yes: milled, the bevel cut with a chamfer tool |
 | Big date frame | 5.1 × 3.0 mm outside, 0.31 mm wide, 0.17 mm proud; bar 0.44 mm | Yes: stamped and polished like the numerals |
-| Day ring and its window | ring 18 to 22 mm across; window 6 × 1.8 mm | Yes |
+| Weekday ring | about the dial's centre, inside the sky ring's hole: 11.6 to 15.1 mm across; seven names on a circle 13.4 mm across | Yes |
 | Month disc | thirteen names on a circle 9 mm across; the disc, as long as the names are, 13.6 mm | Yes |
 | Date disc (before) | thirty labels 2.2 mm apart: 21 mm across, on an arbor 10 mm to the window's right, so its far side would be outside the case | **No**, as one disc. Now a big date |
 | Big date's units ring | ten letters on a circle 10.3 mm across; the ring 12.7 mm outside, 8.1 mm inside | Yes |
 | Big date's tens star | six arms, 8.1 mm across their tips, each 2.7 mm wide, inside the ring's hole | Yes: stamped, as Lange's tens cross is |
 | Program wheel | steps the units twice on the 15th, holds them on the 17th, jumps both at a 29-day month's end | Yes: as an annual calendar's program, simpler |
-| Year | three letters that change once a year | Yes: a disc for each letter, as IWC shows the year |
+| Year | three letters that change once a year, in a window under the weekday | Yes: a little disc for each letter, as IWC shows the year, just under the dial |
 | Calendar drums (before) | cylinders 2.8 mm round on horizontal axles, holding thirty labels where four fit | **No**: thirty labels would need a cylinder about 18 mm round. Now discs |
 | Sky window | a wedge 120° wide, 8.0 to 11.3 mm from the centre | Yes: milled |
 | Enamel sky ring | 23 mm across, its hole 15 mm; about 0.5 mm thick, a thin gold ring enamelled both sides so it stays flat | Yes, hard: a miniature painted in fired enamel, and thin for enamel |
