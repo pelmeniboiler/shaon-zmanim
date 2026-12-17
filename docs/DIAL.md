@@ -13,20 +13,29 @@ in, the studio, matters as much as the finish.
 
 The dial is lit as a watch is photographed for a catalogue, by one key light, and everything (plate, pieces,
 hands, case, enamel) is lit by the same light from the same side (`Plate.studio`):
-- *Overhead*, a white diffuser, brighter on the key's side; the lens looks down through a small hole in it, so
-  a flat mirror seen straight on shows a dark spot.
+- *Overhead*, a white diffuser, brighter on the key's side: a panel over the set, filling the sky only within
+  some 35° of the lens's axis. The lens looks down through a small hole in it, so a flat mirror seen straight
+  on shows a dark spot.
 - *The key*, a large softbox up on the left, hard-edged.
 - *Across from it*, low, a long strip light.
-- *Round the set*, below the diffuser, black flags, hung to draw dark lines in polished steel.
+- *Round the set*, below the diffuser, black flags, hung to draw dark lines in polished steel. A polished face
+  turned more than about 25° from flat sees them, or the softbox, or the strip: so steel reads as a mirror of the
+  set, white against black. (With the diffuser a dome down to 20° over the horizon, every bevel saw grey.)
 
 Low in the diffuser's hem, which is what a chamfer, a bevel or a facet sees, the light is strongest on the
 key's side and falls away round the other. So a polished cut is bright on one side and dark on the other,
 which is what makes metal read as metal and not as grey paint. Across the dial the light falls off a little
 from the key (`keyFall`), as it does from a softbox a hand's breadth away.
 
+Everything raised casts its shadow away from the key, as far as its height under a key some 40° up: the
+pieces a fraction of a millimetre, the hand a millimetre, the case on the page much further and soft. The
+silvered plate is half matte, so a piece's shadow on it tells whichever way the plate reflects.
+
 What the camera adds is drawn too: the crystal's reflection *added* to what is under it, faint at the centre
 and rising toward the rim (where the lens itself shows, dark), a few motes of dust and a fibre on the glass,
-and the sensor's grain (`Face.crystal`).
+and the sensor's grain, one grain to a pixel of the screen, over the whole watch (`Face.crystal`, `Face.film`).
+The glass's flat top also mirrors the softbox: a big, pale, soft-edged panel, a few percent bright. Where the
+glass's edge meets the bezel on the key's side, its bevel catches the softbox as a hairline.
 
 ## Outlines: which are real
 
@@ -141,8 +150,9 @@ written with the Name's letters.
   parallel sides as wide as the window is tall, so at rest one fills the window. While it jumps, the
   movement's plate shows dark in the gap between two arms.
 
-The frame round the pair is applied like the numerals: white gold, 0.17 mm proud, polished on its edges
-inside and out, with a bar 0.44 mm wide between the windows. *Drawn:* `Face.drum` with `arms`; the frame in
+The frame round the pair is applied like the numerals: white gold, 0.17 mm proud, with a bar 0.44 mm wide
+between the windows. It is cut as the pieces are, with a wall, then a 27° chamfer on each edge, and a flat
+polished top between them; a rounded profile mirrored everything at once and looked puffy. *Drawn:* `Face.drum` with `arms`; the frame in
 the height map (`Face.geo`).
 
 **What lies at what depth.** Under the dial, the order is set by what passes under what. A disc that passes
@@ -194,7 +204,8 @@ last clear coat. Enamel is glass: glossy, its colour deep, not a light; it is li
 and shaded by the window's edge like everything under the plate. Its colours are mineral, a fifth of the way
 to grey from a screen's, a little mottled where it was laid and fired. The sun is applied: 18k gold, stamped.
 Its boss is flat and frosted (sablé: blasted with fine sand, so it glows and never glints), its edge a narrow
-polished bevel, and its twelve rays are wedges with a ridge down each, polished. The moon is a sphere on its own arbor through the disc,
+polished bevel, and its twelve rays are wedges with a ridge down each, polished. It stands a tenth of a millimetre
+proud, and its short, soft shadow falls on the enamel away from the key. The moon is a sphere on its own arbor through the disc,
 across from the sun, half gold and half blued, turned by a lunar train so that as much of its gold faces up as
 the moon shows. *Drawn:* `Enamel` (the painting baked once, turned each frame) and `Plate.ENAMEL` (glass over
 pigment; the gold as metal; the foil seen through the glass). The festival scenes (Scene) stand before it in
