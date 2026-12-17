@@ -104,9 +104,13 @@ object Face {
      * stand at one depth (as Lange's outsize date has them).
      */
     const val DATE_ARBOR = 15f
-    val YEAR = floatArrayOf(0f, 37.5f, 11.5f, 4.8f)
-    /** The day wheel's arc window at the bottom: radii and half its span. */
-    const val DAY_R0 = 50f; const val DAY_R1 = 60f; const val DAY_SPAN = .3f
+    val YEAR = floatArrayOf(0f, 50.3f, 11.5f, 4.75f)
+    /**
+     * The weekday ring's arc window under the centre: radii and half its span. The ring turns about the dial's
+     * centre inside the sky ring's hole (7.6 mm round), as two rings about one centre can't share radii: whichever
+     * lay on top would show through the other's window. The year is under it, where it was.
+     */
+    const val DAY_R0 = 33.5f; const val DAY_R1 = 40.5f; const val DAY_SPAN = .35f
     /** The room's light: from above, a little to the left (toward the light, y down). */
     const val LX = -.38f; const val LY = -.925f
     /** The gems: set on the chapter ring at the day's zmanim (in sha'ot zmaniyot, so always at the same places). */
@@ -198,8 +202,13 @@ object Face {
         val y2 = -z1 * sin(tilt[0]); val z2 = z1 * cos(tilt[0])
         return floatArrayOf(depth * x1 / z2, depth * y2 / z2)
     }
-    /** How deep under the dial's face the discs lie: the sky ring just under the dial; the calendar's discs under that. */
-    const val SKY_DEPTH = 2.75f; const val DISC_DEPTH = 5.8f
+    /**
+     * How deep under the dial's face each layer lies, set by what passes under what (docs/DIAL.md): the year's little
+     * discs just under the dial (0.5 mm); the sky ring under them (0.65 mm); the month's and the big date's discs,
+     * which pass under the wedge, under the sky (1.2 mm); the weekday ring, which passes under their windows, lowest
+     * (1.4 mm).
+     */
+    const val YEAR_DEPTH = 2.75f; const val SKY_DEPTH = 3.6f; const val DISC_DEPTH = 6.6f; const val DAY_DEPTH = 7.7f
 
     /** The window as a path, to clip the sky disc to, [grow] wider all round (so that the clip's hard edge lies under the plate's smooth one). */
     fun slotPath(grow: Float = 0f) = Path().apply {
@@ -892,18 +901,18 @@ object Face {
         cv.clipRect(-DAY_R1 - 2, DAY_R0 * .6f, DAY_R1 + 2, DAY_R1 + 2)
         val mid = (DAY_R0 + DAY_R1) / 2
         cv.clipPath(Path().apply {
-            addCircle(0f, 0f, DAY_R1 + 3, Path.Direction.CW); addCircle(0f, 0f, DAY_R0 - 3, Path.Direction.CCW)
+            addCircle(0f, 0f, DAY_R1 + 4.5f, Path.Direction.CW); addCircle(0f, 0f, DAY_R0 - 4.5f, Path.Direction.CCW)
             fillType = Path.FillType.WINDING
         })
-        tp.style = Paint.Style.STROKE; tp.strokeWidth = DAY_R1 - DAY_R0 + 8; tp.color = col.disc
+        tp.style = Paint.Style.STROKE; tp.strokeWidth = DAY_R1 - DAY_R0 + 11; tp.color = col.disc
         cv.drawCircle(0f, 0f, mid, tp); tp.style = Paint.Style.FILL
-        tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 8f; tp.color = col.discPrint; tp.isFakeBoldText = true
+        tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 7.2f; tp.color = col.discPrint; tp.isFakeBoldText = true
         val each = 360f / 7
         for (k in 0 until 7) {
             val deg = (k - pos) * each
             val dd = ((deg % 360) + 360) % 360
             if (min(dd, 360 - dd) > 60) continue
-            cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.8f, tp); cv.restore()
+            cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.5f, tp); cv.restore()
         }
         tp.isFakeBoldText = false
         // The ring lies flat under the plate, in its shade: a little darker than the plate all over, and darker still

@@ -241,6 +241,7 @@ class DialView(c: Context) : View(c) {
         // The enamel sky disc under its window, and the day's scene before it.
         // Each layer under the dial slides against its openings as the phone is tipped, the deeper the further.
         val skyShift = Face.parallax(Face.SKY_DEPTH, tilt); val discShift = Face.parallax(Face.DISC_DEPTH, tilt)
+        val dayShift = Face.parallax(Face.DAY_DEPTH, tilt); val yearShift = Face.parallax(Face.YEAR_DEPTH, tilt)
         cv.save()
         cv.clipPath(Face.slotPath(1.2f))
         cv.translate(skyShift[0], skyShift[1])
@@ -252,14 +253,14 @@ class DialView(c: Context) : View(c) {
             dayW.go(k.dow.toFloat(), 7, ms)
             unitsW.go(units(k.date).toFloat(), 10, ms); tensW.go(tens(k.date).toFloat(), 6, ms)
             monthW.go((k.month - 1).toFloat(), 13, ms)
-            Face.dayWheel(cv, context, dayW.pos(ms), col, skyShift)
+            Face.dayWheel(cv, context, dayW.pos(ms), col, dayShift)
             // The big date: the units' ring and the tens' star on one arbor to the right of the pair (docs/DIAL.md).
             val ua = Face.DATE_ARBOR + Face.TENS[0] - Face.UNITS[0]
             Face.drum(cv, context, Face.UNITS, unitsL, unitsW.pos(ms), col, 13.5f, 1f, ua, shift = discShift)
             Face.drum(cv, context, Face.TENS, tensL, tensW.pos(ms), col, 13.5f, 1f, Face.DATE_ARBOR, arms = 6, shift = discShift)
             // The month's disc, thirteen names, on an arbor to the window's left.
             Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f, -1f, 25f, shift = discShift)
-            Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f, shift = discShift)
+            Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f, shift = yearShift)
         }
         Face.under(cv, context, px)
         val shaded = Face.plate(cv, context, px, lit, col, bmp, tilt)
