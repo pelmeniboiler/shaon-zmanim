@@ -267,7 +267,7 @@ half4 main(float2 p) {
 """
 
     internal const val HAND = COMMON + """
-uniform float ang; uniform float2 at; uniform float tilt; uniform float blued; uniform float rise;
+uniform float ang; uniform float2 at; uniform float tilt; uniform float blued; uniform float rise; uniform float dome;
 
 /**
  * A hand's facet, lit: p in the hand's own frame (x across it, y along it, the tip toward -y), drawn rotated by ang
@@ -277,6 +277,13 @@ uniform float ang; uniform float2 at; uniform float tilt; uniform float blued; u
 half4 main(float2 p) {
     float side = p.x >= 0. ? 1. : -1.;
     float3 nl = normalize(float3(side * sin(tilt), rise, cos(tilt)));
+    // A cap: a low dome, polished, the pin's hole sunk dark at its middle.
+    float pin = 1.;
+    if (dome > 0.) {
+        float2 q = p / dome; float rr = min(dot(q, q), .97);
+        nl = normalize(float3(q * .75, sqrt(1. - rr)));
+        pin = smoothstep(.22, .3, sqrt(rr));
+    }
     float c = cos(ang); float s = sin(ang);
     float3 n = float3(c * nl.x - s * nl.y, s * nl.x + c * nl.y, nl.z);
     float2 pd = at + float2(c * p.x - s * p.y, s * p.x + c * p.y);
@@ -291,7 +298,7 @@ half4 main(float2 p) {
     float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
     float3 Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
     col += hc * min(D * .25 / (lh * lh), 40.) * Fr * max(dot(n, hl), 0.) * 1.4;
-    return half4(half3(sqrt(shoulder(max(col, 0.)))), 1.);
+    return half4(half3(sqrt(shoulder(max(col * mix(.08, 1., pin), 0.)))), 1.);
 }
 """
 
@@ -359,9 +366,9 @@ half4 main(float2 p) {
     /**
      * The shader for a hand's facets, in slot [slot] (one per hand, so each keeps its own uniforms in a frame): the
      * hand drawn turned by [deg] about ([cx], [cy]); [tiltDeg] how steeply its facets fall to its edges, [rise] how
-     * they lift toward its tip; [blued] steel or rhodium.
+     * they lift toward its tip; [blued] steel or rhodium; [dome], if not 0, a cap of that radius instead, drawn about (0, 0).
      */
-    fun steel(slot: Int, deg: Float, cx: Float, cy: Float, blued: Boolean, tiltDeg: Float = 24f, rise: Float = -.12f): RuntimeShader {
+    fun steel(slot: Int, deg: Float, cx: Float, cy: Float, blued: Boolean, tiltDeg: Float = 24f, rise: Float = -.12f, dome: Float = 0f): RuntimeShader {
         val s = hands.getOrPut(slot) { RuntimeShader(HAND) }
         lightsOn(s)
         s.setFloatUniform("ang", Math.toRadians(deg.toDouble()).toFloat())
@@ -369,6 +376,7 @@ half4 main(float2 p) {
         s.setFloatUniform("tilt", Math.toRadians(tiltDeg.toDouble()).toFloat())
         s.setFloatUniform("rise", rise)
         s.setFloatUniform("blued", if (blued) 1f else 0f)
+        s.setFloatUniform("dome", dome)
         return s
     }
 }

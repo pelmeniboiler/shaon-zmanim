@@ -780,9 +780,18 @@ object Face {
         }
         tp.isFakeBoldText = false
         val black = 0xFF000000.toInt(); val white = 0xFFFFFFFF.toInt()
+        // The drum, a cylinder under the opening, lit from above: brightest where it turns up toward the light, a
+        // little past its crown, falling off as it turns away below; the plate's upper edge, standing over it, casts
+        // a soft shadow across its top.
         tp.shader = LinearGradient(0f, r.top, 0f, r.bottom,
-            intArrayOf(Ui.alpha(black, .45f), Ui.alpha(black, .08f), Ui.alpha(white, if (col.dark) .1f else .3f), 0, Ui.alpha(black, .12f), Ui.alpha(black, .5f)),
-            floatArrayOf(0f, .22f, .38f, .5f, .78f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(Ui.alpha(white, if (col.dark) .05f else .16f), 0, Ui.alpha(black, .06f), Ui.alpha(black, .2f), Ui.alpha(black, .34f)),
+            floatArrayOf(0f, .35f, .6f, .85f, 1f), Shader.TileMode.CLAMP)
+        cv.drawRect(r, tp)
+        tp.shader = LinearGradient(0f, r.top, 0f, r.top + w[3] * .7f,
+            intArrayOf(Ui.alpha(black, if (col.dark) .6f else .42f), Ui.alpha(black, .14f), 0), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+        cv.drawRect(r, tp)
+        // And down its left wall, the light coming a little from the left.
+        tp.shader = LinearGradient(r.left, 0f, r.left + w[3] * .5f, 0f, Ui.alpha(black, .25f), 0, Shader.TileMode.CLAMP)
         cv.drawRect(r, tp); tp.shader = null
         cv.restore()
     }
@@ -872,9 +881,13 @@ object Face {
         cv.drawLine(0f, -89f, 0f, 14f, hp); hp.style = Paint.Style.FILL
         cv.restore()
         // The cap: domed and polished, a highlight toward the light.
-        hp.shader = RadialGradient((lx + LX) * 1.3f, (ly + LY) * 1.3f, 5f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
-        cv.drawCircle(0f, 0f, 4.6f, hp); hp.shader = null
-        hp.color = Ui.blend(col.handShade, 0xFF000000.toInt(), .3f); cv.drawCircle(0f, 0f, 1.3f, hp)
+        if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
+            hp.shader = Plate.steel(10, 0f, 0f, 0f, !col.dark, dome = 4.6f); cv.drawCircle(0f, 0f, 4.6f, hp); hp.shader = null
+        } else {
+            hp.shader = RadialGradient((lx + LX) * 1.3f, (ly + LY) * 1.3f, 5f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
+            cv.drawCircle(0f, 0f, 4.6f, hp); hp.shader = null
+            hp.color = Ui.blend(col.handShade, 0xFF000000.toInt(), .3f); cv.drawCircle(0f, 0f, 1.3f, hp)
+        }
     }
 
     /**
@@ -908,8 +921,14 @@ object Face {
         }
         hp.shader = null
         cv.restore()
-        hp.shader = RadialGradient(cx + LX * w * .6f, cy + LY * w * .6f, w * 1.8f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
-        cv.drawCircle(cx, cy, w * 1.25f, hp); hp.shader = null
+        if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
+            cv.save(); cv.translate(cx, cy)
+            hp.shader = Plate.steel(11 + (if (cx > 0) 2 else 0) + (if (len > 12) 1 else 0), 0f, cx, cy, !col.dark, dome = w * 1.25f)
+            cv.drawCircle(0f, 0f, w * 1.25f, hp); hp.shader = null; cv.restore()
+        } else {
+            hp.shader = RadialGradient(cx + LX * w * .6f, cy + LY * w * .6f, w * 1.8f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
+            cv.drawCircle(cx, cy, w * 1.25f, hp); hp.shader = null
+        }
     }
 
     @Suppress("unused") private val keep = sqrt(exp(0f))
