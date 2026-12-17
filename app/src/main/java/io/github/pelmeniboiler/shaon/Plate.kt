@@ -110,6 +110,24 @@ float hourShadow(float2 p, float h0) {
 
 
 float hash1(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
+float hash2(float2 c) { return fract(sin(dot(c, float2(127.1, 311.7))) * 43758.5453); }
+
+/**
+ * The grain's glints: the silvering (and the flinqué's cut under its lacquer) is a crust of tiny crystals, each a
+ * mirror turned its own way, and the few that turn the light to the eye flash as the watch moves. Cells about a
+ * twentieth of a millimetre, one in six a crystal big enough to tell; each a sharp lobe about its own normal.
+ */
+float3 glints(float2 p, float3 n, float3 v, float3 f0, float sh, float3 vh) {
+    float2 c = floor(p * 2.4);
+    float a = hash2(c); float b = hash2(c + 17.3); float k = hash2(c + 41.7);
+    if (k < .83) return float3(0.);
+    float3 gn = normalize(n + float3(a - .5, b - .5, 0.) * .7);
+    float3 r = reflect(-v, gn);
+    float3 h = normalize(hl + v);
+    float sun = pow(max(dot(gn, h), 0.), 900.) * 6.;
+    float box = panel(r, L, Lu, Lv, float2(.36, .26), .03) * sh;
+    return f0 * (hc * sun * max(dot(gn, hl), 0.) * vh + box * .9) * (k - .83) * 5.;
+}
 
 /**
  * A round brilliant seen from above, at u (its own radius 1) and its index gi: the table flat in the middle, then
@@ -236,7 +254,7 @@ half4 main(float2 p) {
             f0 = metal * .26 * pow(hue, float3(1.1 + 1.4 * (1. - crest)));
         } else f0 = clamp(base * 1.14, 0., .96);
         float pr = clamp(rough + .3 * spread, .03, 1.);
-        col += (1. - mirror) * finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3);
+        col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao);
     }
     if (mirror > .01) {
         // The applied pieces: polished bevels, their tops brushed across (as a watchmaker finishes them), white gold

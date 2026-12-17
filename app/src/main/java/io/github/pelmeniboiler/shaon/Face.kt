@@ -881,6 +881,7 @@ object Face {
         cv.drawLine(0f, -89f, 0f, 14f, hp); hp.style = Paint.Style.FILL
         cv.restore()
         // The cap: domed and polished, a highlight toward the light.
+        hp.color = 0xFF000000.toInt()
         if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
             hp.shader = Plate.steel(10, 0f, 0f, 0f, !col.dark, dome = 4.6f); cv.drawCircle(0f, 0f, 4.6f, hp); hp.shader = null
         } else {
