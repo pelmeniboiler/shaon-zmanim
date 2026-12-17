@@ -66,16 +66,21 @@ the fill a lacquer (a pigment lit by the room under a gloss with Fresnel at f0 .
 **Printed tracks.** The minute track and the counters' scales: pad-printed (a silicone pad lifts ink from an
 etched plate and sets it down), a few microns of lacquer ink, crisp and satin. *Drawn:* over the lit plate.
 
-**Sunk counters.** Recesses stamped or milled into the plate, their floors in azurage, a small step at the rim.
-*Drawn:* bowls with a steep polished step; the step mirrors the counter.
+**Sunk counters.** Recesses coined into the plate, their floors in azurage, a small polished step at the rim.
+A dial is about half a millimetre thick and the calendar's discs turn close under it, so a counter can be
+sunk no deeper than about a third of a millimetre. *Drawn:* a step of 0.15 mm and a floor dished 0.18 mm more;
+the step mirrors the counter.
 
-**Openings and what turns under them.** The windows and the lunisolar slot are cut after lacquering, their
-edges bevelled and polished. What shows through (the date and month drums, the day ring) is a printed disc a
-fraction of a millimetre under the plate: in its shade, darker than the plate, the opening's upper edge
-throwing a thin shadow across it. *Drawn:* `Face.drum`, `Face.dayWheel`.
+**Openings and what turns under them.** The windows and the sky's wedge are milled after lacquering, their
+edges bevelled and polished, their inside corners as round as the cutter (a 0.3 mm end mill leaves 0.16 mm).
+What shows through is a printed disc a fraction of a millimetre under the plate, turning on its own arbor: in
+the plate's shade, darker than the plate, the opening's upper edge throwing a thin shadow across it. A label
+slides into a window along its disc's arc. (They were drums on horizontal axles; see Scale for why that can't
+be.) *Drawn:* `Face.drum` (now a disc), `Face.dayWheel`.
 
-**Gems.** Sapphires on the silver dial, diamonds on the dark, round brilliant-cut, set in polished bezels
-(chatons) at the day's zmanim. *Drawn:* a facet model with Fresnel at the stone's index, light scattered inside
+**Gems.** Sapphires on the silver dial, diamonds on the dark, round brilliant-cut, 0.64 mm across (chatzot's
+0.73 mm), set in polished gold bezels (chatons) with walls 0.08 mm thick, at the day's zmanim, clear of the
+raised ring's step and of the batons. *Drawn:* a facet model with Fresnel at the stone's index, light scattered inside
 it, dispersion for the diamond, absorption for the sapphire.
 
 **Hands.** Steel, cut, their facets polished like chrome, then heat-blued: held at about 290 °C until the
@@ -87,9 +92,48 @@ On the dark dial the hands are rhodium-plated. They are dauphines (two facets me
 down toward the tip, with a domed cap. *Drawn:* `Plate.HAND`, each facet lit as polished steel with the film's
 reflectance from `Film` (Airy's formula, two polarisations); the cap a low dome.
 
-**Lunisolar wheel.** Drawn as a lit sky, a light source by day (a decision about how it should read). A real
-watch's day and night disc is painted or printed lacquer, enamel or aventurine glass, with an applied or printed
-gold sun.
+**Lunisolar wheel.** A disc of grand feu enamel (powdered glass coloured with metal oxides, laid on a gold
+disc and fired at about 800 °C, coat after coat, with a counter-enamel on its back so it stays flat), turning
+once a day under a wedge-shaped window over the top of the dial. It is painted all round as the sky goes round
+the sun: day's blue about the sun, paler toward the window's inner edge (the horizon); the golden hour and
+twilight either side; night across from it, deep blue, with stars of gold foil (paillons) fired in under a
+last clear coat. Enamel is glass: glossy, its colour deep, not a light; it is lit by the room through the window
+and shaded by the window's edge like everything under the plate. The sun is applied: 18k gold, stamped, its
+twelve rays wedges with a ridge down each, polished. The moon is a sphere on its own arbor through the disc,
+across from the sun, half gold and half blued, turned by a lunar train so that as much of its gold faces up as
+the moon shows. *Drawn:* `Enamel` (the painting baked once, turned each frame) and `Plate.ENAMEL` (glass over
+pigment; the gold as metal; the foil seen through the glass). The festival scenes (Scene) stand before it in
+the window: those are the one thing here no watch could do, as a disc can't change its picture by the date.
+
+## Scale
+
+Everything is drawn in units of 0.18 mm: the case is 40 mm across (220 units), the dial 37.8 mm. Whether
+each part could be made at that size:
+
+| Part | Size | Could it be made? |
+|---|---|---|
+| Case and bezel | 40 mm; bezel 1.05 mm wide, 1.27 mm over the dial | Yes: turned 316L, polished |
+| Dial | 37.8 mm, about 0.5 mm brass | Yes |
+| Raised chapter ring | 3.0 mm wide, its step 0.08 mm | Yes: stamped |
+| Applied numerals | about 2 mm tall, strokes 0.45 to 0.55 mm, 0.17 mm thick; gold rim 0.08 mm round a lacquer cell about 0.3 mm wide | Yes, hard: as fine as Rolex's lume-filled numerals; each held by one or two feet about 0.2 mm through |
+| Batons | 1.8 × 0.64 mm; the pair at the top 0.24 mm apart | Yes |
+| Gems | 0.64 mm (chatzot 0.73 mm), settings with 0.08 mm walls | Yes: diamonds this small are ordinary melee; sapphires calibrated this small are rarer |
+| Counters | 7.3 mm across; step 0.15 mm, floor dished 0.18 mm more | Yes: coined. They were dished 1.27 mm, deeper than the dial is thick: no longer |
+| Counters' batons | 1.4 × 0.27 mm, 0.17 mm thick | Yes |
+| Printed tracks | lines 0.09 mm wide | Yes: pad printing holds lines of about 0.03 mm |
+| Hour hand | 16.4 mm long, 1.13 mm wide; cap 1.67 mm | Yes |
+| Counters' hands | 3.0 and 1.8 mm long, 0.16 to 0.36 mm wide; caps at least 0.5 mm | Yes: as small seconds' hands are |
+| Windows | date 2.7 × 1.9 mm, month 4.5 × 1.9, year 4.2 × 1.75; bevel 0.16 mm | Yes: milled |
+| Day ring and its window | ring 18 to 22 mm across; window 6 × 1.8 mm | Yes |
+| Month disc | thirteen labels 2.2 mm apart: 9 mm across | Yes |
+| Date disc | thirty labels 2.2 mm apart: 21 mm across, on an arbor 10 mm to the window's right, so its far side would be outside the case | **No**, as one disc. A big date's two discs (tens and units, side by side, as Lange's outsize date) would fit; Hebrew's 15 and 16 (ט״ו, ט״ז) mean the tens disc needs a ט beside י, כ and ל, and a program wheel to step it |
+| Year | three letters that change once a year | Yes: a disc for each letter, as IWC shows the year |
+| Calendar drums (before) | cylinders 2.8 mm round on horizontal axles, holding thirty labels where four fit | **No**: thirty labels would need a cylinder about 18 mm round. Now discs |
+| Sky window | a wedge 120° wide, 8.0 to 11.3 mm from the centre | Yes: milled |
+| Enamel disc | about 23 mm across, some 0.7 mm thick with its counter-enamel | Yes, hard: a miniature painted in fired enamel; it makes the watch about half a millimetre thicker |
+| Paillons | stars 0.13 to 0.4 mm | Yes: punched from gold foil |
+| Applied sun | 2.3 mm across, its boss 0.87 mm, rays 0.23 mm at the root, faceted | Yes, hard: facets that small want a faceted die, not a hand |
+| Moon sphere | 1.45 mm, half gold, half blued, on its own train through a disc that turns daily | Yes, the hardest part here: spheres like it are made at 2 to 3 mm; driving one through a turning disc wants a differential |
 
 ## Sources
 
