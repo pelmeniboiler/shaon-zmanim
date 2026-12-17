@@ -512,6 +512,105 @@ half4 main(float2 p) {
 }
 """
 
+    /**
+     * The case's lugs and its crown, seen from above, stainless steel. Each lug a straight horn out of the case's
+     * flank, its top brushed along its length, a polished bevel down its outer side and its inner edge rounded; it
+     * bends down toward the wrist, more toward its end, which is rounded off. The crown a fluted cylinder on its
+     * tube, its axis along crownDir, its two ends' edges rounded and polished. Lit as the case is.
+     */
+    internal const val LUGS = COMMON + """
+uniform float lugIn; uniform float lugOut; uniform float lugEnd; uniform float caseR;
+uniform float2 crownDir; uniform float crownA0; uniform float crownA1; uniform float crownHalf; uniform float tubeHalf;
+
+float hashL(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
+
+float sdBox2(float2 p, float2 c, float2 h, float r) {
+    float2 q = abs(p - c) - h + r;
+    return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+}
+
+float3 steel(float2 p, float3 n, float pr) {
+    float3 v = normalize(up * 900. - float3(p, 30.));
+    float nv = max(dot(n, v), .02);
+    float3 f0 = float3(.56, .57, .58);
+    float3 col = studio(reflect(-v, n), pr, 1.) * dfg(f0, 1. - pr, nv);
+    float3 h = normalize(hl + v);
+    float nh = max(dot(n, h), 0.); float lh = max(dot(hl, h), .05);
+    float a2 = pr * pr * pr * pr + .0015;
+    float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
+    col += hc * min(D * .25 / (lh * lh), 40.) * (f0 + (1. - f0) * pow(1. - lh, 5.)) * max(dot(n, hl), 0.) * 1.4;
+    return col;
+}
+
+half4 main(float2 p) {
+    // The crown.
+    float2 cp = float2(-crownDir.y, crownDir.x);
+    float a = dot(p, crownDir); float b = dot(p, cp);
+    float aMid = .5 * (crownA0 + crownA1); float aHalf = .5 * (crownA1 - crownA0);
+    float sc = sdBox2(float2(a, b), float2(aMid, 0.), float2(aHalf, crownHalf), 1.2);
+    float tubeEnd = crownA0 + .5;
+    float st = sdBox2(float2(a, b), float2(caseR - 2. + .5 * (tubeEnd - caseR + 2.), 0.), float2(.5 * (tubeEnd - caseR + 2.), tubeHalf), .4);
+    if (min(sc, st) < .6) {
+        bool isCrown = sc < st;
+        float R = isCrown ? crownHalf : tubeHalf;
+        float th = asin(clamp(b / R, -.999, .999));
+        // Fluted for the fingers between its ends: some fifty flutes round, half of them in sight.
+        float grip = isCrown ? smoothstep(crownA0 + 1.2, crownA0 + 2., a) * smoothstep(crownA1 - 1.2, crownA1 - 2., a) : 0.;
+        float thf = th + .22 * sin(th * 26.) * grip;
+        float al = 0.;
+        if (isCrown) al = a > crownA1 - 1.6 ? (a - crownA1 + 1.6) / 1.6 * 1.25 : (a < crownA0 + 1.4 ? -(crownA0 + 1.4 - a) / 1.4 * 1.1 : 0.);
+        float3 n = normalize(float3(crownDir, 0.) * sin(al) + (float3(cp, 0.) * sin(thf) + float3(0., 0., 1.) * cos(thf)) * cos(al));
+        float pr = grip > .5 ? .12 : .05;
+        float3 col = steel(p, n, pr);
+        // Down between the flutes, and where the crown meets its tube, the dark of a crevice.
+        col *= mix(1., .55 + .45 * smoothstep(-1., -.3, cos(th * 52.)), grip * .8);
+        float cov = clamp(.5 - min(sc, st) / .35, 0., 1.);
+        return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
+    }
+    // The lugs: one shape, mirrored into the four corners.
+    float2 q = abs(p);
+    float yc = sqrt(max(caseR * caseR - q.x * q.x, 0.));
+    float sl = sdBox2(q, float2(.5 * (lugIn + lugOut), .5 * (yc - 6. + lugEnd)), float2(.5 * (lugOut - lugIn), .5 * (lugEnd - yc + 6.)), 2.6);
+    if (sl > .6 || length(p) < caseR - 3.) return half4(0.);
+    float u = (q.x - lugIn) / (lugOut - lugIn);
+    float t = clamp((q.y - yc) / (lugEnd - yc), 0., 1.);
+    // Across: the inner edge rounded, the top flat, the outer bevel at 40°.
+    float ax = u < .07 ? -(1. - u / .07) * .95 : (u > .72 ? .7 : 0.);
+    // Along: bending down toward its end, the end rounded off.
+    float ay = .06 + .42 * t * t + (q.y > lugEnd - 2.6 ? (q.y - lugEnd + 2.6) / 2.6 * .9 : 0.);
+    float3 nq = normalize(float3(sin(ax) * cos(ay), sin(ay), cos(ax) * cos(ay)));
+    float3 n = float3(nq.x * sign(p.x), nq.y * sign(p.y), nq.z);
+    bool brushed = u >= .07 && u <= .72 && q.y < lugEnd - 2.6;
+    float pr = brushed ? .3 : .05;
+    float3 col = steel(p, n, pr);
+    // The brushing: fine lines along the lug, each a little brighter or darker than the next.
+    if (brushed) col *= 1. + .09 * (hashL(floor(q.x * 7.) + 11.) - .5) + .05 * (hashL(floor(q.x * 23.) + 5.) - .5);
+    // The bevel's edge with the top: two finishes meeting, a fine line.
+    col *= mix(1., .7, (1. - smoothstep(0., .015, abs(u - .72))) * step(q.y, lugEnd - 2.6));
+    float cov = clamp(.5 - sl / .35, 0., 1.);
+    return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
+}
+"""
+
+    private var lugShader: RuntimeShader? = null
+    private val lugPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** The lugs and the crown (Face's measures), lit, drawn about the dial's centre (0, 0); [shape] the region they cover. */
+    fun lugs(cv: Canvas, shape: android.graphics.Path, lugIn: Float, lugOut: Float, lugEnd: Float, caseR: Float,
+             crownDeg: Float, crownA0: Float, crownA1: Float, crownHalf: Float, tubeHalf: Float) {
+        val s = lugShader ?: RuntimeShader(LUGS).also { lugShader = it }
+        lightsOn(s)
+        s.setFloatUniform("lugIn", lugIn); s.setFloatUniform("lugOut", lugOut); s.setFloatUniform("lugEnd", lugEnd)
+        s.setFloatUniform("caseR", caseR)
+        val r = Math.toRadians(crownDeg.toDouble())
+        s.setFloatUniform("crownDir", cos(r).toFloat(), sin(r).toFloat())
+        s.setFloatUniform("crownA0", crownA0); s.setFloatUniform("crownA1", crownA1)
+        s.setFloatUniform("crownHalf", crownHalf); s.setFloatUniform("tubeHalf", tubeHalf)
+        lugPaint.shader = s
+        cv.drawPath(shape, lugPaint)
+        lugPaint.shader = null
+    }
+
     /** Sets the room and the hour's light (as Plate.draw last worked them out) on another of the dial's shaders. */
     fun light(s: RuntimeShader) = lightsOn(s)
 

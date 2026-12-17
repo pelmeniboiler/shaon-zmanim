@@ -85,6 +85,8 @@ class AgslProbeTest {
         catch (t: Throwable) { report.append("enamel: ").append(t.message).append('\n') }
         try { RuntimeShader(Plate.CASE); report.append("case: compiles\n") }
         catch (t: Throwable) { report.append("case: ").append(t.message).append('\n') }
+        try { RuntimeShader(Plate.LUGS); report.append("lugs: compiles\n") }
+        catch (t: Throwable) { report.append("lugs: ").append(t.message).append('\n') }
         File(dir, "agsl-probe.txt").writeText(report.toString())
         println(report)
     }

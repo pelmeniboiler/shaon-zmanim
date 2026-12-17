@@ -21,6 +21,14 @@ class ScreenshotTest {
      * Draws through the hardware renderer, as a window is drawn on a device (so the dial's shader runs: Robolectric's
      * own from Android V on), into a bitmap; or, [software], into a bitmap's canvas, as an old phone's fallback is.
      */
+    /** Lays [d] out [w] wide and as tall as its look makes it (the watch's lugs run out above and below); its height. */
+    private fun place(d: DialView, w: Int): Int {
+        val h = (w * DialView.aspect(d.context)).toInt()
+        d.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        d.layout(0, 0, w, h)
+        return h
+    }
+
     private fun gpu(w: Int, h: Int, software: Boolean = false, draw: (Canvas) -> Unit): Bitmap {
         if (software) return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
         val reader = android.media.ImageReader.newInstance(w, h, android.graphics.PixelFormat.RGBA_8888, 1,
@@ -61,19 +69,19 @@ class ScreenshotTest {
     @Test fun month() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val size = 360; val cols = 6; val n = 30
-        val sheet = gpu(size * cols, size * ((n + cols - 1) / cols)) { cv ->
+        val ch = (size * DialView.aspect(org.robolectric.RuntimeEnvironment.getApplication())).toInt()
+        val sheet = gpu(size * cols, ch * ((n + cols - 1) / cols)) { cv ->
         cv.drawColor(Ui.paper(app))
         val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Ui.ink(app); textSize = 26f }
         for (k in 0 until n) {
             val t = java.time.Instant.parse("2026-12-10T19:00:00Z").toEpochMilli() + k * 86_400_000L
             val d = DialView(app)
             d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon)
-            d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
-            d.layout(0, 0, d.measuredWidth, d.measuredHeight)
-            cv.save(); cv.translate((k % cols * size).toFloat(), (k / cols * size).toFloat())
-            cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
+            place(d, size)
+            cv.save(); cv.translate((k % cols * size).toFloat(), (k / cols * ch).toFloat())
+            d.draw(cv); cv.restore()
             cv.drawText(java.time.LocalDate.parse("2026-12-10").plusDays(k.toLong()).toString().substring(5) +
-                String.format(" %.2f", Zmanim.moonPhase(t)), (k % cols * size + 8).toFloat(), (k / cols * size + 26).toFloat(), label)
+                String.format(" %.2f", Zmanim.moonPhase(t)), (k % cols * size + 8).toFloat(), (k / cols * ch + 26).toFloat(), label)
         }
         }
         File(File("build/screens").apply { mkdirs() }, "month.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -163,15 +171,14 @@ class ScreenshotTest {
 
     private fun sheet(name: String, rows: List<List<Long>>, software: Boolean = false) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
-        val size = 420
-        val sheet = gpu(size * rows.maxOf { it.size }, size * rows.size, software) { cv ->
+        val size = 420; val ch = (size * DialView.aspect(app)).toInt()
+        val sheet = gpu(size * rows.maxOf { it.size }, ch * rows.size, software) { cv ->
         cv.drawColor(Ui.pal(app).pageTop)
         for ((j, row) in rows.withIndex()) for ((k, t) in row.withIndex()) {
             val d = DialView(app)
             d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
-            d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
-            d.layout(0, 0, size, size)
-            cv.save(); cv.translate((k * size).toFloat(), (j * size).toFloat()); d.draw(cv); cv.restore()
+            place(d, size)
+            cv.save(); cv.translate((k * size).toFloat(), (j * ch).toFloat()); d.draw(cv); cv.restore()
         }
         }
         File(File("build/screens").apply { mkdirs() }, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -182,15 +189,14 @@ class ScreenshotTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val t = java.time.Instant.parse("2026-12-11T09:00:00Z").toEpochMilli()
         val ways = listOf(0f to 0f, .4f to 0f, -.4f to 0f, 0f to -.4f, 0f to .4f)
-        val size = 420
-        val sheet = gpu(size * ways.size, size) { cv ->
+        val size = 420; val ch = (size * DialView.aspect(app)).toInt()
+        val sheet = gpu(size * ways.size, ch) { cv ->
             cv.drawColor(Ui.pal(app).pageTop)
             for ((k, w) in ways.withIndex()) {
                 val d = DialView(app)
                 d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
                 d.tilt[0] = w.first; d.tilt[1] = w.second
-                d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
-                d.layout(0, 0, size, size)
+                place(d, size)
                 cv.save(); cv.translate((k * size).toFloat(), 0f); d.draw(cv); cv.restore()
             }
         }
@@ -205,12 +211,11 @@ class ScreenshotTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val t = java.time.Instant.parse("2026-12-17T08:10:00Z").toEpochMilli()
         for (size in listOf(1080, 2160)) {
-            val b = gpu(size, size) { cv ->
+            val b = gpu(size, (size * DialView.aspect(app)).toInt()) { cv ->
                 cv.drawColor(Ui.pal(app).pageTop)
                 val d = DialView(app)
                 d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
-                d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
-                d.layout(0, 0, size, size)
+                place(d, size)
                 d.draw(cv)
             }
             File(File("build/screens").apply { mkdirs() }, "$name-$size.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -224,16 +229,15 @@ class ScreenshotTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val times = listOf("2026-12-10T05:00:00Z", "2026-12-10T10:00:00Z", "2026-12-10T14:20:00Z",
             "2026-12-17T15:30:00Z", "2026-12-24T20:00:00Z", "2026-12-25T03:00:00Z", "2027-01-01T01:00:00Z")
-        val size = 600
-        val sheet = gpu(size * times.size, size) { cv ->
+        val size = 600; val ch = (size * DialView.aspect(app)).toInt()
+        val sheet = gpu(size * times.size, ch) { cv ->
         for ((k, iso) in times.withIndex()) {
             val t = java.time.Instant.parse(iso).toEpochMilli()
             val d = DialView(app)
             d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
-            d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
-            d.layout(0, 0, size, size)
+            place(d, size)
             cv.save(); cv.translate((k * size).toFloat(), 0f)
-            cv.drawRect(0f, 0f, size.toFloat(), size.toFloat(), android.graphics.Paint().apply { color = Ui.paper(app) }); cv.scale(size / d.width.toFloat(), size / d.height.toFloat()); d.draw(cv); cv.restore()
+            cv.drawRect(0f, 0f, size.toFloat(), ch.toFloat(), android.graphics.Paint().apply { color = Ui.paper(app) }); d.draw(cv); cv.restore()
         }
         }
         File(File("build/screens").apply { mkdirs() }, "dials.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }

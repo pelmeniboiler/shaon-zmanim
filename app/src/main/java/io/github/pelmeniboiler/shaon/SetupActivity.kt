@@ -27,7 +27,7 @@ class SetupActivity : Activity() {
         // The clock itself says what the app is.
         val t = System.currentTimeMillis()
         col.addView(DialView(c).apply { this.t = t; now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon) },
-            LinearLayout.LayoutParams(Ui.dpi(c, 200), Ui.dpi(c, 200)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            LinearLayout.LayoutParams(Ui.dpi(c, 200), (Ui.dpi(c, 200) * DialView.aspect(c)).toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL })
         col.addView(Ui.text(c, getString(R.string.setup_title), 28f, bold = Ui.eink(c)).apply { gravity = Gravity.CENTER },
             Ui.full().apply { topMargin = Ui.dpi(c, 16) })
         col.addView(Ui.quiet(c, getString(R.string.setup_lead), 16f).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.1f) },

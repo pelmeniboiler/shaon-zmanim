@@ -312,6 +312,16 @@ object Face {
             hn[i] = if (g[1].toInt() == M_HOLE) -.9f else g[0]
         }
         pm = null
+        // The lacquer's meniscus: it climbs its cell's walls as it dries, so it lies a little lower in the middle, and
+        // its gloss catches the softbox along one side of each stroke.
+        if (lacquered) {
+            val fb = FloatArray(n) { fill[it] / 127f }
+            blurF(fb, q, max(1, (.3f * k).toInt()))
+            for (i in 0 until n) if (fill[i] > 0 && mat[i].toInt() == M_PIECE) {
+                val dip = .12f * smooth(.5f, 1f, fb[i]) * (fill[i] / 127f)
+                h[i] -= dip; hn[i] -= dip
+            }
+        }
         // 3. Ambient occlusion: how far each place lies under what is around it.
         // Tight: the dark where a piece meets the plate is a line hugging its foot, not a halo about it.
         val around = hn.copyOf(); blurF(around, q, max(2, (1.1f * k).toInt()))
@@ -558,16 +568,17 @@ object Face {
     private const val RIM = .45f
     /**
      * An applied piece's profile at [d] in from its edge: a wall up from the plate (stamped, so nearly upright), then a
-     * diamond-cut chamfer at about 33° to its face, a polished facet that takes one part of the room (so the side
-     * toward the light flashes and the side away goes dark, as on a real piece, not an even outline). On the silver
-     * dial the face is a cell of lacquer, which climbs its walls as it dries: a little lower in the middle, so its
-     * gloss catches the softbox along one side of each stroke. On the dark dial the face is flat, brushed.
+     * diamond-cut chamfer at about 27° to its face, a polished facet that mirrors the diffuser's hem, which is bright
+     * on the key's side and dark round the other (so the side toward the light flashes and the side away goes dark,
+     * as on a real piece, not an even outline; steeper, every side mirrored the black flags alike). On the silver
+     * dial the face is a cell of lacquer, which climbs its walls as it dries (lowered in the middle after, in bake, from
+     * the lacquer's own softened outline: the mask's last levels are too coarse to shape it by). On the dark dial the
+     * face is flat, brushed.
      */
     private fun pieceH(d: Float): Float {
-        val wall = ((d + .12f) / .12f).coerceIn(0f, 1f) * .66f
-        val cham = (d / RIM).coerceIn(0f, 1f) * .29f
-        val dip = if (lacquered) .12f * smooth(RIM, RIM + .5f, d) else 0f
-        return wall + cham - dip
+        val wall = ((d + .12f) / .12f).coerceIn(0f, 1f) * .72f
+        val cham = (d / RIM).coerceIn(0f, 1f) * .23f
+        return wall + cham
     }
 
     /**
@@ -604,7 +615,9 @@ object Face {
                 val i0 = kotlin.math.floor(u).toInt(); val f = u - i0
                 val g0 = Sky.hash(Math.floorMod(i0, bins), 7, 11) - .5f; val g1 = Sky.hash(Math.floorMod(i0 + 1, bins), 7, 11) - .5f
                 val g = g0 + (g1 - g0) * f * f * (3 - 2 * f)
-                val fade = smooth(2f, 8f, rho)
+                // Toward the centre the lines crowd closer than a pixel (900 round: inside some 20 units, each finer
+                // than the bake's sample), and a camera sees there only their mean: the lines fade into a soft sheen.
+                val fade = smooth(4f, 24f, rho)
                 val dTh = .05f * g * fade
                 o[0] = -ry * dTh; o[1] = rx * dTh
                 o[2] = .5f; o[3] = ((.5f + g) * fade).coerceIn(0f, 1f)
@@ -892,6 +905,30 @@ object Face {
     const val CASE_IN = 104.2f; const val CASE_OUT = 110f; private const val CASE_H = 7f
 
     /**
+     * The watch's head about the case: four lugs, 20 mm apart (the strap's width), each 2.2 mm wide, 46 mm lug to
+     * lug; the crown at 4 o'clock (tucked toward the wrist, as on many tool watches: at 3 it would stand past the
+     * screen's edge), 4.4 mm across, 2.2 mm out of the case on its tube. No strap: a watch's head, as watches are
+     * photographed for a catalogue. [HEAD_H] how tall it all is, with its shadow.
+     */
+    private const val LUG_IN = 55f; private const val LUG_OUT = 67f; private const val LUG_END = 126.5f
+    private const val CROWN_DEG = 30f; private const val CROWN_A0 = 111f; private const val CROWN_A1 = 122f
+    private const val CROWN_HALF = 12f; private const val TUBE_HALF = 4.2f
+    const val HEAD_H = 2 * (LUG_END + 4f)
+
+    /** The lugs and the crown, as one outline, [grow] larger all round. */
+    private fun head(grow: Float = 0f): Path = Path().apply {
+        for (sx in listOf(-1f, 1f)) for (sy in listOf(-1f, 1f)) {
+            val xa = sx * LUG_IN; val xb = sx * LUG_OUT; val ya = sy * 80f; val yb = sy * LUG_END
+            addRoundRect(RectF(min(xa, xb) - grow, min(ya, yb) - grow, max(xa, xb) + grow, max(ya, yb) + grow), 2.6f + grow, 2.6f + grow, Path.Direction.CW)
+        }
+        addPath(Path().apply {
+            addRoundRect(RectF(CASE_OUT - 4f, -CROWN_HALF - grow, CROWN_A1 + grow, CROWN_HALF + grow), 1.2f + grow, 1.2f + grow, Path.Direction.CW)
+            transform(Matrix().apply { setRotate(CROWN_DEG) })
+        })
+    }
+    private val headShade = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /**
      * The case about the dial: stainless steel, its bezel polished, a chamfer falling inward to the crystal and its
      * top rounding over; it stands over the plate, so it shades the dial's edge from the side the light comes from;
      * and it lies on the page, its shadow under it. On the GPU lit as the plate is; else drawn in gradients.
@@ -903,8 +940,28 @@ object Face {
         hp.shader = RadialGradient(-LX * 1.5f, -LY * 2.5f, CASE_OUT + 6f, intArrayOf(Ui.alpha(0xFF000000.toInt(), if (col.dark) .7f else .3f), 0),
             floatArrayOf((CASE_OUT - 1f) / (CASE_OUT + 6f), 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(-LX * 1.5f, -LY * 2.5f, CASE_OUT + 6f, hp); hp.shader = null
+        // The lugs' and the crown's: they stand lower than the bezel, so theirs falls nearer; and where each meets the
+        // page, a fine dark line of contact.
+        val black = 0xFF000000.toInt()
+        headShade.maskFilter = android.graphics.BlurMaskFilter(2.4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        headShade.color = Ui.alpha(black, if (col.dark) .6f else .26f)
+        cv.save(); cv.translate(-LX * 1.1f, -LY * 1.8f); cv.drawPath(head(.4f), headShade); cv.restore()
+        headShade.maskFilter = android.graphics.BlurMaskFilter(.5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        headShade.color = Ui.alpha(black, if (col.dark) .5f else .22f)
+        cv.save(); cv.translate(-LX * .2f, -LY * .3f); cv.drawPath(head(), headShade); cv.restore()
+        hp.style = Paint.Style.STROKE; hp.strokeWidth = .7f; hp.color = Ui.alpha(black, if (col.dark) .45f else .18f)
+        hp.maskFilter = android.graphics.BlurMaskFilter(.4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        cv.drawCircle(-LX * .2f, -LY * .3f, CASE_OUT, hp); hp.maskFilter = null; hp.style = Paint.Style.FILL
         cv.restore()
-        if (gpu && android.os.Build.VERSION.SDK_INT >= 33) { Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page)); return }
+        if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
+            Plate.lugs(cv, head(.6f), LUG_IN, LUG_OUT, LUG_END, CASE_OUT, CROWN_DEG, CROWN_A0, CROWN_A1, CROWN_HALF, TUBE_HALF)
+            Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page)); return
+        }
+        // Without the shader: the lugs and crown in steel's greys, lighter on the key's side.
+        cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, CASE_OUT - 1f, Path.Direction.CW) })
+        hp.shader = LinearGradient(LX * 130f, LY * 130f, -LX * 130f, -LY * 130f, 0xFFD7DBE0.toInt(), 0xFF6B7078.toInt(), Shader.TileMode.CLAMP)
+        cv.drawPath(head(), hp); hp.shader = null
+        cv.restore()
         val deg = Math.toDegrees(atan2(LY.toDouble(), LX.toDouble())).toFloat()
         hp.style = Paint.Style.STROKE
         hp.strokeWidth = CASE_OUT - CASE_IN

@@ -46,13 +46,18 @@ class DialView(c: Context) : View(c) {
         color = ink; typeface = Ui.frank(c); textAlign = Paint.Align.CENTER; textSize = 15f
     }
 
-    private companion object { const val R_FACE = 79f }
+    companion object {
+        private const val R_FACE = 79f
+        /** How tall the view is for its width: the e-ink dial a circle; the watch, its lugs running out above and below. */
+        fun aspect(c: Context) = if (Ui.eink(c)) 1f else Face.HEAD_H / 228f
+    }
 
     override fun onMeasure(w: Int, h: Int) {
         // As wide as it may be (upright, the screen's width), but never taller than most of the screen.
         val dm = resources.displayMetrics
-        val size = minOf(MeasureSpec.getSize(w), (dm.heightPixels * 0.72f).toInt(), Ui.dpi(context, 520))
-        setMeasuredDimension(size, size)
+        val a = aspect(context)
+        val size = minOf(MeasureSpec.getSize(w), (dm.heightPixels * 0.72f / a).toInt(), Ui.dpi(context, 520))
+        setMeasuredDimension(size, (size * a).toInt())
     }
 
     /** Hour h (counterclockwise from the top), as an angle on the screen. */
