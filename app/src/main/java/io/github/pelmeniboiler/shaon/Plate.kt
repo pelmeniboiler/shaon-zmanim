@@ -322,12 +322,14 @@ half4 main(float2 p) {
             * (.6 + .4 * vis);
     }
     // The rehaut: brass lacquered in the dial's colour, its face a cone turned in toward the centre, so it is lit by
-    // what that side of the room gives: bright where it faces the key (at the bottom), dark where it turns away
-    // (at the top, in the bezel's shadow too); its gloss a faint mirror of what it faces.
+    // what that side of the room gives: bright where it faces the key (at the bottom), darker where it turns away
+    // (at the top, in the bezel's shadow too); its gloss a faint mirror of what it faces. Turned toward the dial, it
+    // also takes the light the dial and the crystal's underside throw back at it, so its dark side is never black.
     float rh = float(g5.eval(p).b);
     if (rh > .01) {
         float3 alb = darkMode > .5 ? base : clamp(base * 1.04, 0., .95);
-        col = mix(col, lacquer(n, v, alb, ao, vis, vh3) * (.6 + .4 * vis), rh * (1. - mirror));
+        float3 rc = lacquer(n, v, alb, ao, vis, vh3) * (.6 + .4 * vis) + alb * .25 * mix(1., ao, .5);
+        col = mix(col, rc, rh * (1. - mirror));
     }
     if (mirror > .01) {
         // The applied pieces, stamped from 18k white gold, rhodium-plated, their edges polished (a diamond-cut chamfer)
