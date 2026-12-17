@@ -15,13 +15,17 @@ object Sky {
     class Light(val color: Int, val strength: Float, val dirDeg: Double)
 
     /** What lights the dial: by day the sun, warm when low; by night, a little, the moon. */
+    /** The key light's way, as a light's angle (0 from the right, 90 from the top): the studio's softbox, upper left. */
+    val KEY_DEG = Math.toDegrees(kotlin.math.atan2(-Face.LY.toDouble(), Face.LX.toDouble()))
+
     fun light(sunDeg: Double, phase: Double): Light {
         val a = sin(Math.toRadians(sunDeg))
         val day = smooth(-.12f, .25f, a.toFloat())
         val golden = exp(-((a - .02) / .16).pow(2)).toFloat()
         val illum = ((1 - cos(phase * 2 * PI)) / 2).toFloat()
         val color = Ui.blend(Ui.blend(0xFF9DB6FF.toInt(), 0xFFFFF4DE.toInt(), day), 0xFFFF9A55.toInt(), golden * .8f)
-        return Light(color, day * .9f + (1 - day) * .25f * illum + golden * .2f, if (day > .3f) sunDeg else sunDeg + 180)
+        // From the key's side always, as a photograph has one key: the hour shows in its colour and strength, not its way.
+        return Light(color, day * .9f + (1 - day) * .25f * illum + golden * .2f, KEY_DEG)
     }
 
     fun smooth(a: Float, b: Float, x: Float) = ((x - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }

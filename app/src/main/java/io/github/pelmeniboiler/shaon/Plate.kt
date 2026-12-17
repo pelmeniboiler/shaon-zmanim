@@ -46,29 +46,41 @@ float panel(float3 r, float3 d, float3 u, float3 v, float2 hs, float w) {
 
 /**
  * The studio a watch is photographed in, as radiance from direction r (linear; white card about 1), prefiltered for
- * a finish of perceptual roughness pr (its edges widen, its peaks fall, its energy kept), sh the key's shadow there:
- * a white tent all round and over, brightest overhead; the lens looking down through a small hole in its top; a
- * softbox through the tent toward the key; a window with its bars opposite. Seen from the dial, the horizon is the
- * case: its inner wall, steel lit by the tent (caseC). Below it, what a wall or a bevel facing sideways sees is the
- * dial itself (floorC): a counter's step mirrors the counter, a window's chamfer the plate across it. Not black.
+ * a finish of perceptual roughness pr (its edges widen, its peaks fall, its energy kept), sh the key's shadow there.
+ * As a watch photographer sets it: a white diffuser overhead, brighter on the key's side, the lens looking down
+ * through a small hole in it; round the set below it, black flags, hung to draw dark lines in polished steel; the
+ * key, a large softbox up on the left, hard-edged; across from it, low, a long strip light. Seen from the dial, the
+ * horizon is the case's inner wall; below it, what a wall or a bevel facing sideways sees is the dial itself
+ * (floorC): a counter's step mirrors the counter, a window's chamfer the plate across it.
  */
 float3 studio(float3 r, float pr, float sh) {
-    float w = .03 + pr * .9;
+    float w = .015 + pr * .9;
     float blur = 1. / (1. + pr * 2.5);
     float z = dot(r, up);
-    float3 low = mix(floorC, caseC, smoothstep(-.3 - pr * .4, 0., z));
-    float3 tent = mix(low, float3(.8), smoothstep(.02 - pr * .3, .35 + pr * .3, z)) + .22 * smoothstep(.55, 1., z);
+    float3 kh = L - up * dot(L, up);
+    float3 rh = r - up * z;
+    float ka = dot(rh, kh) / max(length(rh) * length(kh), .001);
+    float3 below = mix(floorC, caseC, smoothstep(-.3 - pr * .4, 0., z));
+    float3 flags = mix(below, float3(.03), smoothstep(-.02 - pr * .2, .05 + pr * .2, z));
+    float hem = smoothstep(.34 - pr * .3, .74 + pr * .2, z);
+    float3 tent = mix(flags, float3(.8) * (1. + .28 * ka), hem) + .16 * smoothstep(.78, 1., z);
     // Blurred by the finish the hole spreads and grows shallower: what it takes away stays the same.
     float hole = .045 / (.045 + pr * .7);
     float lens = 1. - .93 * hole * hole * smoothstep(cos(.06 + pr * .7), cos(.03), z);
     float cl = max(dot(r, L), .02);
     float2 q = float2(dot(r, Lu), dot(r, Lv)) / cl;
-    float soft = 5. * panel(r, L, Lu, Lv, float2(.36, .26), w) * (1. - .45 * dot(q, q)) * blur * sh;
-    float clf = max(dot(r, F), .02);
-    float2 qf = float2(dot(r, Fu), dot(r, Fv)) / clf;
-    float bars = 1. - .85 * (1. - smoothstep(.012, .03 + pr, abs(qf.x))) - .85 * (1. - smoothstep(.012, .03 + pr, abs(qf.y)));
-    float win = 2. * panel(r, F, Fu, Fv, float2(.3, .22), w) * clamp(bars, 0., 1.) * blur;
-    return tent * lens * float3(1., .99, .97) + soft * float3(1., .98, .95) + win * float3(.88, .95, 1.08);
+    float soft = 6. * panel(r, L, Lu, Lv, float2(.46, .32), w) * (1. - .35 * dot(q, q)) * blur * sh;
+    float strip = 3.2 * panel(r, F, Fu, Fv, float2(.06, .62), w) * blur;
+    return tent * lens * float3(1., .99, .97) + soft * float3(1., .98, .95) + strip * float3(.95, .97, 1.02);
+}
+
+/**
+ * Across the dial the light falls off from the key's side, as it does from a softbox a hand's breadth away: a
+ * little brighter toward it, a little darker away (by position p, in the dial's units).
+ */
+float keyFall(float2 p) {
+    float2 k = normalize(L.xy + float2(.0001, 0.));
+    return 1. + .17 * clamp(dot(p / 104., k), -1.2, 1.2);
 }
 
 /** The split sum's DFG term, Lazarov's analytic fit (as Narkowicz gives it): how much of the prefiltered light a finish returns. */
@@ -294,7 +306,7 @@ half4 main(float2 p) {
         float pr = clamp(rough + .3 * spread, .03, 1.);
         float al = pr * pr;
         pr = sqrt(sqrt(clamp(al * al + kernel(p, n), 0., 1.)));
-        col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao);
+        col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao * darkMode * .35);
     }
     if (mirror > .01) {
         // The applied pieces, stamped from 18k white gold, rhodium-plated, their edges polished (a diamond-cut chamfer)
@@ -327,7 +339,7 @@ half4 main(float2 p) {
         if (g.z > 0. && rr < 1.04) col = mix(stone(u, v, float(i)), col, smoothstep(.96, 1.04, rr));
     }
 
-    return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
+    return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
 }
 """
 
@@ -367,7 +379,7 @@ half4 main(float2 p) {
     float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
     float3 Fr = f0 + (1. - f0) * pow(1. - lh, 5.);
     col += hc * min(D * .25 / (lh * lh), 40.) * Fr * max(dot(n, hl), 0.) * 1.4;
-    return half4(half3(sqrt(shoulder(max(col * mix(.08, 1., pin), 0.)))), 1.);
+    return half4(half3(sqrt(shoulder(max(col * mix(.08, 1., pin) * keyFall(pd), 0.)))), 1.);
 }
 """
 
@@ -415,7 +427,7 @@ half4 main(float2 p) {
     // A fine dark line where the chamfer turns over into the top, as two polished faces meet.
     col *= mix(1., .55, 1. - smoothstep(0., .06, abs(s - .2)));
     float cov = smoothstep(rIn - .35, rIn + .35, r) * smoothstep(rOut + .4, rOut - .4, r);
-    return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
+    return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
 }
 """
 
@@ -482,7 +494,7 @@ half4 main(float2 p) {
         float3 foil = g * (1. - Fc) * (1. - Fc) * .9 + gloss;
         col = mix(col, mix(foil, g, step(.5, applied)), clamp(ga, 0., 1.));
     }
-    return half4(half3(sqrt(shoulder(max(col, 0.)))), 1.);
+    return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.)))), 1.);
 }
 """
 

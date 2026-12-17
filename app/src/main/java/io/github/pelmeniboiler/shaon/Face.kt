@@ -37,7 +37,7 @@ import kotlin.math.sqrt
  * each with a polished chamfer down into it and the plate's thickness over what turns beneath.
  * The Hebrew numerals and the batons are applied: cut from white gold, their bevels rounded. The
  * zmanim are gems in polished bezels. Over the plate, its cuts, finer than a pixel: the rose
- * engine's waved rays in the centre, snailing on the chapter ring, azurage in the cups.
+ * sunburst in the centre, snailing on the chapter ring, azurage in the cups.
  *
  * Then the light, as a renderer does it: a studio of a grey room, a large softbox up and to the
  * left, a fill opposite, the camera's dark straight back. Each point's normal (the model's slope
@@ -229,7 +229,8 @@ object Face {
 
     /** The light: the softbox's direction (40° up), the fill's opposite and higher. */
     private val L = norm(LX * .77f, LY * .77f, .64f)
-    private val F = norm(-LX * .55f, -LY * .55f, .83f)
+    /** The strip light, low across from the key (20° up), long and narrow: the line a polished edge picks up on its shadow side. */
+    private val F = norm(-LX * .94f, -LY * .94f, .34f)
     private fun norm(x: Float, y: Float, z: Float): FloatArray { val l = sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
 
     /**
@@ -546,15 +547,18 @@ object Face {
         val rx = if (rho > 0) x / rho else 0f; val ry = if (rho > 0) y / rho else 0f
         when (m) {
             M_CENTER -> {
-                // The rose engine's waved rays: h = d·cos(Nθ + A·sin(ωρ)), its slope taken exactly; quieter toward the middle.
-                val nn = 120f; val aa = 1.1f; val w = .55f
-                val ph = nn * atan2(y, x) + aa * sin(w * rho)
-                val fade = smooth(4f, 16f, rho)
-                val sl = -.11f * sin(ph) * fade
-                val dRho = sl * aa * w * cos(w * rho); val dTh = sl * nn / max(rho, 1f)
-                o[0] = rx * dRho - ry * dTh; o[1] = ry * dRho + rx * dTh
-                val cr = .5f + .5f * cos(ph) * fade; val c4 = cr * cr; o[3] = c4 * c4 * fade
-                o[2] = .5f
+                // Sunburst: brushed straight out from the centre. The brushing's sheen is the finish's (its grooves run
+                // radially, so the highlight is a bow-tie across the centre, square to the light); here only the
+                // finest lines, each a hair differently tipped, straight, so they show as lines and never ripple.
+                val bins = 900
+                val u = (atan2(y, x) / (2 * PI).toFloat() + .5f) * bins
+                val i0 = kotlin.math.floor(u).toInt(); val f = u - i0
+                val g0 = Sky.hash(Math.floorMod(i0, bins), 7, 11) - .5f; val g1 = Sky.hash(Math.floorMod(i0 + 1, bins), 7, 11) - .5f
+                val g = g0 + (g1 - g0) * f * f * (3 - 2 * f)
+                val fade = smooth(2f, 8f, rho)
+                val dTh = .05f * g * fade
+                o[0] = -ry * dTh; o[1] = rx * dTh
+                o[2] = .5f; o[3] = ((.5f + g) * fade).coerceIn(0f, 1f)
             }
             M_CHAPTER -> {
                 // Snailing: concentric grooves turned into the ring.
@@ -769,27 +773,53 @@ object Face {
         val clip = Path().apply { addCircle(0f, 0f, R, Path.Direction.CW) }
         cv.save(); cv.clipPath(clip)
         hp.style = Paint.Style.FILL
-        hp.shader = RadialGradient(0f, 0f, R, intArrayOf(0, 0, Ui.alpha(0xFF000000.toInt(), if (col.dark) .28f else .14f)), floatArrayOf(0f, .82f, 1f), Shader.TileMode.CLAMP)
+        val add = android.graphics.PorterDuffXfermode(PorterDuff.Mode.ADD)
+        // What the glass reflects can only add light. Sapphire under its anti-reflective coat gives back a percent
+        // or so face on, the coat's violet in it, more toward the rim as the dome turns away (Fresnel); in the
+        // middle, the camera's lens, dark, so there it gives back nothing. It moves as the phone is tipped.
+        val ox = tilt[1] * 60f; val oy = -tilt[0] * 60f
+        val veil = if (col.dark) 0xFFB4B8FF.toInt() else 0xFFC9C2FF.toInt()
+        hp.xfermode = add
+        hp.shader = RadialGradient(ox, oy, R * 1.05f,
+            intArrayOf(0, 0, Ui.alpha(veil, .012f), Ui.alpha(veil, .025f), Ui.alpha(veil, .09f)),
+            floatArrayOf(0f, .1f, .16f, .7f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, R, hp)
-        // The room's window, reflected in the crystal: across from the softbox, its four panes and their bars, faint,
-        // tinted as an anti-reflective coat tints what it still reflects; twice, a hair apart (its top face and its
-        // bottom); and moving as the phone is tipped, as a reflection does.
-        val fx = -LX * 52 + tilt[1] * 90; val fy = -LY * 52 - tilt[0] * 90
-        val tint = if (col.dark) 0xFFB9C4FF.toInt() else 0xFFC8B8FF.toInt()
-        for ((k, a0) in listOf(0f to (if (col.dark) .07f else .1f), .9f to (if (col.dark) .03f else .045f))) {
-            cv.save(); cv.translate(fx + k * .5f, fy + k); cv.rotate(Math.toDegrees(atan2(-LY.toDouble(), -LX.toDouble())).toFloat() - 90f)
-            hp.shader = RadialGradient(0f, 0f, 44f, intArrayOf(Ui.alpha(tint, a0), Ui.alpha(tint, a0 * .7f), 0), floatArrayOf(0f, .7f, 1f), Shader.TileMode.CLAMP)
-            for (pane in 0..3) {
-                val px0 = if (pane % 2 == 0) -34f else 1.2f; val py0 = if (pane < 2) -22f else 1.2f
-                cv.drawRoundRect(RectF(px0, py0, px0 + 32.8f, py0 + 20.8f), 1.5f, 1.5f, hp)
-            }
-            cv.restore()
+        // The key's softbox, where the dome turns toward it near the rim: a bright, soft-edged arc on its side.
+        val deg = Math.toDegrees(atan2(-LY.toDouble(), -LX.toDouble())).toFloat()
+        val box = Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .15f), if (col.dark) .16f else .1f)
+        hp.style = Paint.Style.STROKE; hp.strokeWidth = 7f
+        hp.shader = SweepGradient(0f, 0f, intArrayOf(0, box, box, 0), floatArrayOf(0f, .03f, .1f, .13f))
+            .apply { setLocalMatrix(Matrix().apply { setRotate(deg - 180f - 23f) }) }
+        cv.save(); cv.translate(ox * .3f, oy * .3f)
+        hp.maskFilter = android.graphics.BlurMaskFilter(2.2f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        cv.drawCircle(0f, 0f, R - 8f, hp)
+        hp.maskFilter = null
+        cv.restore()
+        hp.style = Paint.Style.FILL; hp.shader = null
+        // Dust on the glass, a millimetre and a half over the dial the lens is focused on, so a little soft: it scatters
+        // the light, bright motes on the dark dial, greyish on the silver; and one fibre.
+        val mote = if (col.dark) 0xFFD8DCE6.toInt() else 0xFF8A8C92.toInt()
+        if (!col.dark) hp.xfermode = null
+        hp.maskFilter = android.graphics.BlurMaskFilter(.55f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        for (i in 0 until 9) {
+            val a = Sky.hash(i, 1, 913) * 2 * PI.toFloat(); val rr = sqrt(Sky.hash(i, 2, 913)) * (R - 6)
+            val size = .18f + Sky.hash(i, 3, 913).let { it * it } * .55f
+            hp.color = Ui.alpha(mote, (if (col.dark) .5f else .35f) * (.5f + Sky.hash(i, 4, 913) * .5f))
+            cv.drawCircle(cos(a) * rr, sin(a) * rr, size, hp)
         }
-        hp.shader = null
+        hp.style = Paint.Style.STROKE; hp.strokeWidth = .16f; hp.color = Ui.alpha(mote, if (col.dark) .4f else .28f)
+        cv.drawPath(Path().apply { moveTo(-61f, 47f); cubicTo(-57f, 44f, -55.5f, 48.5f, -52f, 45.5f); quadTo(-50f, 44f, -49.2f, 46.4f) }, hp)
+        hp.maskFilter = null; hp.style = Paint.Style.FILL; hp.xfermode = null
+        // The film's grain over all of it: fine, faint, fixed.
+        hp.shader = BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+            setLocalMatrix(Matrix().apply { setScale(.11f, .11f) })
+        }
+        hp.xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
+        cv.drawCircle(0f, 0f, R, hp)
+        hp.xfermode = null; hp.shader = null
         // The edge: a dark line where the crystal meets the bezel, and the caustic across from the light.
         hp.style = Paint.Style.STROKE
         if (!gpu) { hp.strokeWidth = 1.2f; hp.color = Ui.alpha(0xFF000000.toInt(), if (col.dark) .5f else .25f); cv.drawCircle(0f, 0f, R - .5f, hp) }
-        val deg = Math.toDegrees(atan2(-LY.toDouble(), -LX.toDouble())).toFloat()
         hp.strokeWidth = 1.6f
         hp.shader = SweepGradient(0f, 0f, intArrayOf(0, Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .3f), .55f), 0), floatArrayOf(.0f, .06f, .12f))
             .apply { setLocalMatrix(Matrix().apply { setRotate(deg - 21.6f) }) }
@@ -797,6 +827,17 @@ object Face {
         hp.shader = null; hp.style = Paint.Style.FILL
         cv.restore()
     }
+
+    private var grainBmp: Bitmap? = null
+    /** Film grain: a tile of fine noise about mid grey (overlaid, it lightens and darkens by a percent or two). */
+    private fun grain(): Bitmap = grainBmp ?: run {
+        val n = 256; val px = IntArray(n * n)
+        for (i in 0 until n * n) {
+            val g = ((Sky.hash(i % n, i / n, 1717) + Sky.hash(i % n, i / n, 2929) - 1f) * 5f + 128f).toInt().coerceIn(0, 255)
+            px[i] = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+        }
+        Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, n, 0, 0, n, n) }
+    }.also { grainBmp = it }
 
     /** The case's bezel, outside the dial's edge, and how far it stands over the plate. */
     const val CASE_IN = 104.2f; const val CASE_OUT = 110f; private const val CASE_H = 7f
