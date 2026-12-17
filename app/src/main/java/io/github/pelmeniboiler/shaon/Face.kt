@@ -466,7 +466,9 @@ object Face {
         }
         val s = sdHoles(x, y)
         if (s < 0) { g[0] = -2.4f; g[1] = M_HOLE.toFloat(); return }
-        if (s < .9f) { g[0] = -(.9f - s); g[1] = M_POLISH.toFloat(); return }
+        // The openings' chamfer, polished, at 30°: steep enough to read as a cut, shallow enough to mirror the room above
+        // the horizon (at 45° it mirrors only the horizon, an even grey that reads as a drawn outline).
+        if (s < .9f) { g[0] = -(.9f - s) * .58f; g[1] = M_POLISH.toFloat(); return }
         // The plate: a raised ring for the numerals (a step dial), chamfered at both edges; the rehaut at the rim.
         var hh: Float; var m: Int
         when {

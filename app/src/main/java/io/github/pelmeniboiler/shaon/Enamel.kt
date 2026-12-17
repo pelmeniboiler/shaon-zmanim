@@ -16,6 +16,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -63,9 +64,18 @@ object Enamel {
         c = mix(c, blue, s(98f, 120f, a))
         c = mix(c, night, s(118f, 140f, a))
         // The enamel is never quite even: a little mottled where it was laid and fired.
-        val k = 1 + grain * .035f
+        val k = 1 + grain * .03f
         fun ch(v: Int) = ((v and 255) * k).toInt().coerceIn(0, 255)
         return (0xFF shl 24) or (ch(c shr 16) shl 16) or (ch(c shr 8) shl 8) or ch(c)
+    }
+
+    /** Value noise, smoothly between its cells (unsmoothed, the cells show as squares): -.5 to .5. */
+    private fun noise(x: Float, y: Float, seed: Int): Float {
+        val ix = floor(x).toInt(); val iy = floor(y).toInt()
+        val fx = x - ix; val fy = y - iy
+        val u = fx * fx * (3 - 2 * fx); val v = fy * fy * (3 - 2 * fy)
+        fun h(i: Int, j: Int) = Sky.hash(ix + i, iy + j, seed)
+        return h(0, 0) + (h(1, 0) - h(0, 0)) * u + (h(0, 1) - h(0, 0)) * v + (h(0, 0) - h(1, 0) - h(0, 1) + h(1, 1)) * u * v - .5f
     }
 
     private fun bake(px: Int) {
@@ -81,7 +91,7 @@ object Enamel {
             // Round from the sun at the top: the disc's angle from straight up.
             val phi = Math.toDegrees(atan2(x.toDouble(), -y.toDouble())).toFloat()
             val h = ((r - r0) / (r1 - r0)).coerceIn(0f, 1f)
-            val grain = (Sky.hash((x * 1.7f).toInt(), (y * 1.7f).toInt(), 3) - .5f) + (Sky.hash((x * 6f).toInt(), (y * 6f).toInt(), 5) - .5f) * .5f
+            val grain = noise(x * 1.7f, y * 1.7f, 3) + noise(x * 6f, y * 6f, 5) * .5f
             pix[yy * n + xx] = sky(phi, h, grain)
             // The applied sun: a domed boss and twelve wedge rays, long and short, each two facets meeting at a ridge.
             val dx = x - sx; val dy = y - sy; val d = hypot(dx, dy)
@@ -155,6 +165,7 @@ object Enamel {
             Plate.light(s)
             s.setFloatUniform("rot", Math.toRadians(rot.toDouble()).toFloat())
             s.setFloatUniform("r0", Face.SLOT_R0); s.setFloatUniform("r1", Face.SLOT_R1)
+            s.setFloatUniform("texel", 2 * EXT / gb.width)
             paint.shader = s
             cv.drawCircle(0f, 0f, Face.SLOT_R1 + 2f, paint)
             paint.shader = null

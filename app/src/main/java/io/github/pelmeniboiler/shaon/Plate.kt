@@ -428,7 +428,13 @@ half4 main(float2 p) {
      */
     internal const val ENAMEL = COMMON + """
 uniform shader paint; uniform shader goldm;
-uniform float rot; uniform float r0; uniform float r1;
+uniform float rot; uniform float r0; uniform float r1; uniform float texel;
+
+float3 goldN(half4 G) {
+    float ga = max(float(G.a), .004);
+    float2 gxy = float2(G.r, G.g) / ga * 2. - 1.;
+    return normalize(float3(gxy, sqrt(max(1. - dot(gxy, gxy), .05))));
+}
 
 half4 main(float2 p) {
     float c = cos(rot); float s = sin(rot);
@@ -455,12 +461,22 @@ half4 main(float2 p) {
         float applied = float(G.b) / ga;
         float2 gc = float2(c * gxy.x - s * gxy.y, s * gxy.x + c * gxy.y);
         float3 gn = normalize(float3(gc, sqrt(max(1. - dot(gc, gc), .05))));
+        // Where the facets turn faster than a pixel (the boss's rim, a ray's ridge), the highlight spreads to match
+        // (specular antialiasing, as on the plate); both neighbours in the gold's own frame, where it was baked.
+        float kr = 0.;
+        for (int i = 0; i < 2; i++) {
+            half4 Q = goldm.eval(q + (i == 0 ? float2(texel, 0.) : float2(0., texel)));
+            float3 dn = (goldN(Q) - goldN(G)) * smoothstep(.3, .8, float(Q.a));
+            kr += dot(dn, dn);
+        }
+        float a2g = .002 + min(.3 * kr, .2) + .03 * (1. - clamp(ga, 0., 1.));
         float3 au = float3(1., .78, .36);
         float gnv = max(dot(gn, v), .02);
-        float3 g = studio(reflect(-v, gn), .08, 1.) * dfg(au, .92, gnv) * .9;
+        float gpr = sqrt(sqrt(a2g));
+        float3 g = studio(reflect(-v, gn), gpr, 1.) * dfg(au, 1. - gpr, gnv) * .9;
         float3 h2 = normalize(hl + v);
         float nh2 = max(dot(gn, h2), 0.); float lh2 = max(dot(hl, h2), .05);
-        float D2 = .002 / (PI * pow(nh2 * nh2 * (.002 - 1.) + 1., 2.));
+        float D2 = a2g / (PI * pow(nh2 * nh2 * (a2g - 1.) + 1., 2.));
         g += hc * min(D2 * .25 / (lh2 * lh2), 40.) * (au + (1. - au) * pow(1. - lh2, 5.)) * max(dot(gn, hl), 0.) * 1.4;
         // Foil lies under the glass: what reaches it, and comes back, is what the gloss let through.
         float3 foil = g * (1. - Fc) * (1. - Fc) * .9 + gloss;
