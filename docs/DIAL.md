@@ -9,6 +9,25 @@ Every finish on a dial is a metal or a lacquer. Metals are mirrors: they have no
 their reflectance (f0), so what they look like is mostly *what they reflect*. That is why the room they are
 in, the studio, matters as much as the finish.
 
+## The studio
+
+The dial is lit as a watch is photographed for a catalogue, by one key light, and everything (plate, pieces,
+hands, case, enamel) is lit by the same light from the same side (`Plate.studio`):
+- *Overhead*, a white diffuser, brighter on the key's side; the lens looks down through a small hole in it, so
+  a flat mirror seen straight on shows a dark spot.
+- *The key*, a large softbox up on the left, hard-edged.
+- *Across from it*, low, a long strip light.
+- *Round the set*, below the diffuser, black flags, hung to draw dark lines in polished steel.
+
+Low in the diffuser's hem, which is what a chamfer, a bevel or a facet sees, the light is strongest on the
+key's side and falls away round the other. So a polished cut is bright on one side and dark on the other,
+which is what makes metal read as metal and not as grey paint. Across the dial the light falls off a little
+from the key (`keyFall`), as it does from a softbox a hand's breadth away.
+
+What the camera adds is drawn too: the crystal's reflection *added* to what is under it, faint at the centre
+and rising toward the rim (where the lens itself shows, dark), a few motes of dust and a fibre on the glass,
+and the sensor's grain (`Face.crystal`).
+
 ## Outlines: which are real
 
 An outline drawn round a part is almost never what a watch has. Where a real dial shows a line, it is one of:
@@ -33,11 +52,20 @@ line down the hour hand's ridge (now the two facets meet as they are lit).
 the tent and dark lines where it turns away. The bezel stands about 1.3 mm over the dial, so it shades the
 dial's edge from the side the light comes from. *Drawn:* `Plate.CASE`, a polished chamfer falling in to the
 crystal and a rounded top, f0 (.56, .57, .58); its shadow on the dial from the hour's light and the softbox,
-traced to its wall; its shadow on the page.
+traced to its wall; its shadow on the page, and a fine line of contact where it meets it.
+
+**Lugs and crown.** The head of the watch, as catalogues photograph it, without a strap. Four lugs, 20 mm
+apart (the strap's width), 46 mm lug to lug: their tops are brushed along their length, with a polished bevel
+down each outer side and the inner edge rounded, and they bend down toward the wrist. The crown is at 4
+o'clock, tucked toward the wrist as on many tool watches; at 3 o'clock it would stand past the edge of the
+screen. It is 4.4 mm across, fluted between polished, rounded ends, on its tube. *Drawn:* `Plate.LUGS`, the
+same steel and studio as the case; their shadows on the page. The view is as tall as the head; the e-ink look
+keeps its circle.
 
 **Crystal.** Sapphire, anti-reflective coated, usually on the inside. What it still reflects is faint and
-tinted violet or blue by the coating, and doubled (its two faces). *Drawn:* `Face.crystal`, the window
-reflected twice, tinted, moving as the phone tips.
+tinted violet or blue by the coating. A reflection only ever adds light: it can't darken what is under it.
+*Drawn:* `Face.crystal`, the room added faintly over the dial, rising toward the rim, the lens dark in it, the
+softbox a soft arc near the edge on its side, moving as the phone tips; dust; grain.
 
 **Dial plate (light).** A brass blank, stamped, then silvered: galvanic silver, or silver powder brushed on
 (grené), finished with a thin clear lacquer. Matte-satin, cool white, with a fine frost of tiny crystals that
@@ -48,23 +76,34 @@ coat; the sparkle as glints.
 flinqué): the cut shines up through the colour, deeper where the lacquer pools in the grooves. *Drawn:* the
 metal's reflection tinted by the lacquer's hue, deeper in the grooves, under a clear coat.
 
-**Guilloché and its zones.** Engine-turned: the centre in rays, the counters in concentric circles (azurage),
-the chapter ring in circles. The grooves stretch each reflection across them (anisotropy), so the dial shows
-bands of light that swing as it turns. *Drawn:* Burley's anisotropic GGX along each zone's grooves, and the
-bent normal for the room.
+**Guilloché and its zones.** The centre is sunburst-brushed: fine straight lines out from the middle. The
+counters are in concentric circles (azurage), the chapter ring in circles. The grooves stretch each reflection
+across them (anisotropy): the sunburst shows a bow-tie of light across the centre, square to the light, and
+the circles show bands that swing as the dial turns. Near the middle the sunburst's lines crowd finer than the
+eye can part, and fade into a sheen. *Drawn:* Burley's anisotropic GGX along each zone's grooves, and the
+bent normal for the room; the sunburst's lines each a hair differently tipped.
 
 **Steps and chamfers.** The raised chapter ring is a step, its edges diamond-cut: a thin polished face that
-flashes bright. *Drawn:* polished rhodium on the slopes.
+flashes bright on the side toward the light. *Drawn:* polished rhodium on slopes of 30°, which take the room
+on their own side; at 42° they mirrored the horizon's grey all round, an even line.
 
 **Applied numerals and batons.** Cut or stamped from 18k white gold, the edges diamond-cut, rhodium-plated,
 held by feet through holes in the plate and riveted behind. Their colour is the metal's. They are *not*
 blued: heat-bluing is for hands and screws, and bluing a flat applied part evenly is very hard (none are made
 that we could find). On the silver dial the numerals' faces are a shallow cell filled with blue lacquer, inside a thin rim of
-the gold; on the dark dial their faces are brushed across. *Drawn:* the gold polished, f0 (.74, .73, .70);
-the fill a lacquer (a pigment lit by the room under a gloss with Fresnel at f0 .04).
+the gold; on the dark dial their faces are brushed across. Each piece is a wall nearly upright from the
+plate, then a diamond-cut chamfer to its face. The lacquer climbs the cell's walls as it dries, so it lies a
+little lower in the middle. Each piece casts its shadow on the side away from the key, with a thin dark line
+of contact at its foot. *Drawn:* the gold polished, f0 (.74, .73, .70), its chamfer at 27°, so it mirrors the
+diffuser's hem, bright toward the key and dark away from it. At 33° every side mirrored the black flags alike
+and read as a drawn outline. The fill is a lacquer (a pigment lit by the room under a gloss with Fresnel at f0
+.04), and its meniscus catches the softbox along one side of each stroke. The counters' batons are roofs: a
+ridge down each, two facets falling about 25°, one lit and one dark, so they read as solid metal, not as a
+frame round a hole.
 
 **Printed tracks.** The minute track and the counters' scales: pad-printed (a silicone pad lifts ink from an
-etched plate and sets it down), a few microns of lacquer ink, crisp and satin. *Drawn:* over the lit plate.
+etched plate and sets it down), a few microns of lacquer ink, crisp and satin. *Drawn:* over the lit plate, as
+lines at the screen's own resolution (baked with the plate they went soft), their ends a hair round.
 
 **Sunk counters.** Recesses coined into the plate, their floors in azurage, a small polished step at the rim.
 A dial is about half a millimetre thick and the calendar's discs turn close under it, so a counter can be
@@ -76,8 +115,11 @@ edges bevelled at about 30° and polished, their inside corners as round as the 
 leaves 0.16 mm). A bevel at 45° under a lens straight above mirrors the horizon, which is the case's flank: an
 even grey all round that looks drawn. At 30° it mirrors the room above, bright on the side toward the light.
 What shows through is a printed disc a fraction of a millimetre under the plate, turning on its own arbor: in
-the plate's shade, darker than the plate, the opening's upper edge throwing a thin shadow across it. A label
-slides into a window along its disc's arc. (They were drums on horizontal axles; see Scale for why that can't
+the plate's shade, a little darker than the plate. The opening's upper edge, a sharp edge under a big light,
+throws a hard band of shadow across it, softening only over its last fraction; a narrower one falls down its
+left side. The shadow lies on the disc, so it slides with it as the phone tips. A label slides into a window
+along its disc's arc. The weekdays are printed round their ring, each word along its own arc, its letters
+turned to the centre. (They were drums on horizontal axles; see Scale for why that can't
 be.) *Drawn:* `Face.drum` (now a disc), `Face.dayWheel`.
 
 **The big date.** The date is read as a Hebrew date is, the date then the month, so from the right: the tens,
@@ -126,7 +168,9 @@ furthest, the year least (`Face.parallax`).
 
 **Gems.** Sapphires on the silver dial, diamonds on the dark, round brilliant-cut, 0.64 mm across (chatzot's
 0.73 mm), set in polished gold bezels (chatons) with walls 0.08 mm thick, at the day's zmanim, clear of the
-raised ring's step and of the batons. *Drawn:* a facet model with Fresnel at the stone's index, light scattered inside
+raised ring's step and of the batons. A stone seen from above is a mosaic: each facet, and through the table
+each half of the pavilion, sends back its own patch of the room, a third of them dark (the flags, the floor,
+the lens), the rest bright. *Drawn:* a facet model with Fresnel at the stone's index, light scattered inside
 it, dispersion for the diamond, absorption for the sapphire.
 
 **Hands.** Steel, cut, their facets polished like chrome, then heat-blued: held at about 290 °C until the
@@ -135,8 +179,10 @@ not painted blue: it is a mirror with a blue tint, reflecting at most about 16% 
 Against the room it looks navy; facing anything dark it is near black; where it catches a light it flashes
 electric blue. The colour shifts with the angle. Painted-blue hands do exist on cheap watches and look flat.
 On the dark dial the hands are rhodium-plated. They are dauphines (two facets meeting at a ridge), bent a little
-down toward the tip, with a domed cap. *Drawn:* `Plate.HAND`, each facet lit as polished steel with the film's
-reflectance from `Film` (Airy's formula, two polarisations); the cap a low dome.
+down toward the tip. At the centre, seen from above: the hand's boss (the collar it is pressed onto its pipe
+by), flat with its outer edge rounded, and on it, past a fine dark gap, the cap, nearly flat with a polished
+bevel, covering the pipe. *Drawn:* `Plate.HAND`, each facet lit as polished steel with the film's reflectance
+from `Film` (Airy's formula, two polarisations); the boss and cap as rings of their own.
 
 **Lunisolar wheel.** A disc of grand feu enamel (powdered glass coloured with metal oxides, laid on a gold
 disc and fired at about 800 °C, coat after coat, with a counter-enamel on its back so it stays flat), turning
@@ -144,8 +190,10 @@ once a day under a wedge-shaped window over the top of the dial. It is painted a
 the sun: day's blue about the sun, paler toward the window's inner edge (the horizon); the golden hour and
 twilight either side; night across from it, deep blue, with stars of gold foil (paillons) fired in under a
 last clear coat. Enamel is glass: glossy, its colour deep, not a light; it is lit by the room through the window
-and shaded by the window's edge like everything under the plate. The sun is applied: 18k gold, stamped, its
-twelve rays wedges with a ridge down each, polished. The moon is a sphere on its own arbor through the disc,
+and shaded by the window's edge like everything under the plate. Its colours are mineral, a fifth of the way
+to grey from a screen's, a little mottled where it was laid and fired. The sun is applied: 18k gold, stamped.
+Its boss is flat and frosted (sablé: blasted with fine sand, so it glows and never glints), its edge a narrow
+polished bevel, and its twelve rays are wedges with a ridge down each, polished. The moon is a sphere on its own arbor through the disc,
 across from the sun, half gold and half blued, turned by a lunar train so that as much of its gold faces up as
 the moon shows. *Drawn:* `Enamel` (the painting baked once, turned each frame) and `Plate.ENAMEL` (glass over
 pigment; the gold as metal; the foil seen through the glass). The festival scenes (Scene) stand before it in
@@ -159,6 +207,8 @@ each part could be made at that size:
 | Part | Size | Could it be made? |
 |---|---|---|
 | Case and bezel | 40 mm; bezel 1.05 mm wide, 1.27 mm over the dial | Yes: turned 316L, polished |
+| Lugs | 20 mm apart, 2.2 mm wide, 46 mm lug to lug | Yes: forged with the case, brushed and polished |
+| Crown | 4.4 mm across, 2.2 mm out of the case at 4 o'clock | Yes |
 | Dial | 37.8 mm, about 0.5 mm brass | Yes |
 | Raised chapter ring | 3.0 mm wide, its step 0.08 mm | Yes: stamped |
 | Applied numerals | about 2 mm tall, strokes 0.45 to 0.55 mm, 0.17 mm thick; gold rim 0.08 mm round a lacquer cell about 0.3 mm wide | Yes, hard: as fine as Rolex's lume-filled numerals; each held by one or two feet about 0.2 mm through |
