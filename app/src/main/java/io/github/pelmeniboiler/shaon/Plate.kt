@@ -433,11 +433,15 @@ float wallShadow(float2 p, float r, float3 d, float soft, float hw) {
 half4 main(float2 p) {
     float r = length(p);
     if (r < rIn) {
-        // On the rehaut the place stands nearer the bezel's top, so less of it is in the bezel's shadow; where the
-        // rehaut meets the bezel, the crevice under the crystal's edge.
+        // On the rehaut the place stands nearer the bezel's top, so less of it is in the bezel's shadow; and the
+        // shadow takes only the light a lamp would have given it, which on the rehaut's slope turned away from that
+        // lamp is little (already dark, it is not darkened again). Where the rehaut meets the bezel, the crevice
+        // under the crystal's edge.
         float hp = rehH * clamp((r - reh) / (rIn - reh), 0., 1.);
+        float3 nr = normalize(float3(-p / max(r, .001) * (r > reh ? rehH / (rIn - reh) : 0.), 1.));
+        float kh = clamp(dot(nr, hl) / max(hl.z, .05), 0., 1.), kl = clamp(dot(nr, L) / max(L.z, .05), 0., 1.);
         float lum = clamp(dot(hc, float3(.3, .55, .15)), 0., 1.);
-        float a = wallShadow(p, r, hl, .3, H - hp) * lum * .42 + wallShadow(p, r, L, .55, H - hp) * .32;
+        float a = wallShadow(p, r, hl, .3, H - hp) * lum * .42 * kh + wallShadow(p, r, L, .55, H - hp) * .32 * kl;
         a = max(a, .3 * (1. - smoothstep(0., .7, rIn - r)));
         return half4(0., 0., 0., half(clamp(a, 0., .7)));
     }
