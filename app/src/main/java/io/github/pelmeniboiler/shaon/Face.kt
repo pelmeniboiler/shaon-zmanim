@@ -20,6 +20,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -163,6 +164,7 @@ object Face {
             // The numerals' lacquer: a deep cobalt, darker than the theme's accent, as a pigment under a gloss reads.
             Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), lin(col.accent).map { it * .55f }.toFloatArray(), col.dark, tilt)
             cv.drawBitmap(bk.over, null, RectF(-110f, -110f, 110f, 110f), paint)
+            printing(cv, col)
             return true
         }
         cv.drawBitmap(bk.plate, null, RectF(-110f, -110f, 110f, 110f), paint)
@@ -170,6 +172,31 @@ object Face {
     }
 
     private fun smooth(a: Float, b: Float, x: Float) = Sky.smooth(a, b, x)
+
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.BUTT }
+    /**
+     * What is pad-printed on the plate: the minutes' track at the edge; the counters' scales on their cups. Drawn as
+     * lines, at whatever resolution the canvas has (baked with the plate, a hairline of 0.06 mm went soft). Pad-printed
+     * ink stands a few microns proud and its ends are not quite square: a hair of round cap.
+     */
+    private fun printing(cv: Canvas, col: Colors) {
+        ink.color = col.print; ink.strokeCap = Paint.Cap.ROUND
+        for (j in 0 until 72) {
+            if (j % 6 == 0) continue
+            val a = ang(j / 6.0)
+            ink.strokeWidth = .5f; ink.alpha = 190
+            cv.drawLine(x(a, 100.85f), y(a, 100.85f), x(a, 102.35f), y(a, 102.35f), ink)
+        }
+        ink.alpha = 230
+        for ((sx, sy) in SUBS) for (j in 0 until 36) {
+            if (j % 9 == 0) continue
+            val a = ang(j / 3.0); val major = j % 3 == 0
+            ink.strokeWidth = if (major) .7f else .35f
+            val r0 = (if (major) 15.2f else 16.6f) + ink.strokeWidth / 2; val r1 = 18.3f - ink.strokeWidth / 2
+            cv.drawLine(sx + x(a, r0), sy + y(a, r0), sx + x(a, r1), sy + y(a, r1), ink)
+        }
+        ink.strokeCap = Paint.Cap.BUTT
+    }
 
     // The openings, as signed distances (negative inside).
     private fun sdBox(x: Float, y: Float, b: FloatArray, r: Float = .9f): Float {
@@ -262,7 +289,11 @@ object Face {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
             for (path in letters(c) + batons()) drawPath(path, p)
         }
-        blur(pieces, max(1, (.22f * k).toInt()))
+        val br = max(1, (.22f * k).toInt())
+        blur(pieces, br)
+        // Three box blurs of radius br spread an edge as a Gaussian of deviation sqrt(br (br + 1)) pixels: so the
+        // mask's value says how far a place lies from the piece's edge (pieceD), and the profile is cut to that.
+        pieceSigma = sqrt(br * (br + 1f)) / k; lacquered = !col.dark
         var pm: FloatArray? = FloatArray(n).also { arr -> val t = IntArray(n); pieces.getPixels(t, 0, q, 0, 0, q, q); for (i in 0 until n) arr[i] = (t[i] ushr 24) / 255f }
         pieces.recycle()
 
@@ -274,7 +305,7 @@ object Face {
         val g = FloatArray(2)
         for (yy in 0 until q) for (xx in 0 until q) {
             val i = yy * q + xx
-            fill[i] = (smooth(.965f, .995f, pm!![i]) * 127).toInt().toByte()
+            fill[i] = (if (lacquered) smooth(RIM - .04f, RIM + .06f, pieceD(pm!![i])) * 127 else 0f).toInt().toByte()
             geo(ux(xx), ux(yy), pm!![i], g)
             h[i] = g[0]; mat[i] = g[1].toInt().toByte()
             // For the slopes, the openings' walls left out: their floors are not part of the plate.
@@ -282,7 +313,8 @@ object Face {
         }
         pm = null
         // 3. Ambient occlusion: how far each place lies under what is around it.
-        val around = hn.copyOf(); blurF(around, q, max(2, (2.5f * k).toInt()))
+        // Tight: the dark where a piece meets the plate is a line hugging its foot, not a halo about it.
+        val around = hn.copyOf(); blurF(around, q, max(2, (1.1f * k).toInt()))
         val tanEl = L[2] / hypot(L[0], L[1])
         val dx = L[0] / hypot(L[0], L[1]); val dy = L[1] / hypot(L[0], L[1])
         /** 4. The shadow at a place: from it toward the softbox, over the heights, softly. */
@@ -321,7 +353,7 @@ object Face {
             if (m == 0) continue
             val oi = (yy / 2) * px + xx / 2
             val vis = shadow(xx, yy, h[i])
-            val ao = (1 - max(0f, around[i] - hn[i]) * .55f).coerceIn(.35f, 1f)
+            val ao = (1 - max(0f, around[i] - hn[i]) * .75f).coerceIn(.3f, 1f)
             if (m == M_HOLE) {
                 // Under an opening: the plate's shadow and its edge's darkness on what turns beneath, kept apart (by day the wheel is lit from within).
                 shade[oi] += (.55f * (1 - vis) + .45f * (1 - ao)).coerceIn(0f, .85f) / 4
@@ -457,21 +489,8 @@ object Face {
         }
         cv.drawBitmap(Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888), null, RectF(-110f, -110f, 110f, 110f), Paint(Paint.FILTER_BITMAP_FLAG))
 
-        // Printed: the minutes' track at the edge; the counters' scales on their cups.
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.BUTT; color = col.print }
-        for (j in 0 until 72) {
-            if (j % 6 == 0) continue
-            val a = ang(j / 6.0)
-            ink.strokeWidth = .5f; ink.alpha = 190
-            for (cc in listOf(cv, co)) cc.drawLine(x(a, 100.6f), y(a, 100.6f), x(a, 102.6f), y(a, 102.6f), ink)
-        }
-        ink.alpha = 230
-        for ((sx, sy) in SUBS) for (j in 0 until 36) {
-            if (j % 9 == 0) continue
-            val a = ang(j / 3.0); val major = j % 3 == 0
-            ink.strokeWidth = if (major) .7f else .35f
-            for (cc in listOf(cv, co)) cc.drawLine(sx + x(a, if (major) 15.2f else 16.6f), sy + y(a, if (major) 15.2f else 16.6f), sx + x(a, 18.3f), sy + y(a, 18.3f), ink)
-        }
+        // Printed (on the baked plate; over the shaded one it is drawn at the screen's own resolution, by printing).
+        printing(cv, col)
         fun mask(a: IntArray) = Bitmap.createBitmap(a, px, px, Bitmap.Config.ARGB_8888).extractAlpha()
         return Baked(key, out, mask(rays), mask(rings), bev.map { mask(it) }, mask(holes), over, gbuf)
     }
@@ -492,7 +511,7 @@ object Face {
             var hh = max(floor, rim); var m = if (rim > floor) M_POLISH else M_CUP
             val top = cupH(SUB_IN) + SUB_TALL
             val bt = subBaton(ddx, ddy)
-            if (bt > 0f) { val ph = top - .7f * (1 - bt); if (ph > hh) { hh = ph; m = M_PIECE } }
+            if (bt > -1f) { val ph = top - bt; if (ph > hh) { hh = ph; m = M_PIECE } }
             g[0] = hh; g[1] = m.toFloat(); return
         }
         // The gems' settings: a polished bezel, the stone's seat inside.
@@ -518,25 +537,55 @@ object Face {
         var hh: Float; var m: Int
         when {
             rho > R - 1.4f -> { hh = -(rho - (R - 1.4f)) * 1.1f; m = M_REHAUT }
-            rho > RING + .5f -> { hh = 0f; m = M_CHAPTER }
-            rho > RING -> { hh = .45f * (RING + .5f - rho) / .5f; m = M_POLISH }
-            rho > GUILLOCHE + 1.4f -> { hh = .45f; m = M_RING }
-            rho > GUILLOCHE + .9f -> { hh = .45f * (rho - GUILLOCHE - .9f) / .5f; m = M_POLISH }
+            // The steps cut at 30°, as the openings' chamfers are: each takes the room on its own side, bright toward
+            // the light and dark away from it (at 42° both mirrored the horizon's grey all round).
+            rho > RING + .78f -> { hh = 0f; m = M_CHAPTER }
+            rho > RING -> { hh = .45f * (RING + .78f - rho) / .78f; m = M_POLISH }
+            rho > GUILLOCHE + 1.68f -> { hh = .45f; m = M_RING }
+            rho > GUILLOCHE + .9f -> { hh = .45f * (rho - GUILLOCHE - .9f) / .78f; m = M_POLISH }
             min(s, fo + 1.1f) < 2.6f || rho > GUILLOCHE -> { hh = 0f; m = M_RESERVE }
             else -> { hh = 0f; m = M_CENTER }
         }
-        if (pm > .04f) { val ph = hh + .95f * smooth(.3f, .72f, pm); if (ph > hh) { hh = ph; m = M_PIECE } }
+        if (pm > .04f) { val ph = hh + pieceH(pieceD(pm)); if (ph > hh) { hh = ph; m = M_PIECE } }
         g[0] = hh; g[1] = m.toFloat()
     }
 
-    /** A counter's baton (one at each quarter) at (dx, dy) from its cup's centre: 1 on its top, falling to 0 over its bevel. */
+    /** The pieces' mask's blur, in units, and whether their faces are lacquered (the silver dial): set by each bake. */
+    private var pieceSigma = .3f; private var lacquered = true
+    /** How far in from a piece's edge (negative outside) a place lies whose softened mask reads [pm]: the inverse of the edge's blur (a logistic stands for the Gaussian's). */
+    private fun pieceD(pm: Float): Float { val p = pm.coerceIn(.001f, .999f); return pieceSigma * ln(p / (1 - p)) / 1.702f }
+    /** Where a lacquered face begins, in from the edge: inside the chamfer, a knife edge. */
+    private const val RIM = .45f
+    /**
+     * An applied piece's profile at [d] in from its edge: a wall up from the plate (stamped, so nearly upright), then a
+     * diamond-cut chamfer at about 33° to its face, a polished facet that takes one part of the room (so the side
+     * toward the light flashes and the side away goes dark, as on a real piece, not an even outline). On the silver
+     * dial the face is a cell of lacquer, which climbs its walls as it dries: a little lower in the middle, so its
+     * gloss catches the softbox along one side of each stroke. On the dark dial the face is flat, brushed.
+     */
+    private fun pieceH(d: Float): Float {
+        val wall = ((d + .12f) / .12f).coerceIn(0f, 1f) * .66f
+        val cham = (d / RIM).coerceIn(0f, 1f) * .29f
+        val dip = if (lacquered) .12f * smooth(RIM, RIM + .5f, d) else 0f
+        return wall + cham - dip
+    }
+
+    /**
+     * A counter's baton (one at each quarter) at (dx, dy) from its cup's centre: how far below its ridge this place
+     * lies, or -1 off it. Each is a bar with a ridge down its length, two polished facets falling some 25° to its
+     * sides (one turned to the light, one away: it reads as solid metal, not as a frame round a hole), on a short
+     * upright wall.
+     */
     private fun subBaton(dx: Float, dy: Float): Float {
-        var best = 0f
+        var best = -1f
         for (j in 0 until 4) {
             val a = ang(j * 3.0); val ax = cos(a).toFloat(); val ay = sin(a).toFloat()
             val along = dx * ax + dy * ay; val across = abs(-dx * ay + dy * ax)
             val e = min(min(along - SUB_IN, 19f - along), .75f - across)
-            if (e > 0) best = max(best, smooth(0f, .3f, e))
+            if (e <= 0) continue
+            // The ridge falls toward the bar's ends as to its sides: a roof, hipped.
+            val drop = .47f * max(across, .75f - min(along - SUB_IN, 19f - along).coerceAtMost(.75f)) + .45f * (1 - smooth(0f, .1f, e))
+            best = if (best < 0f) drop else min(best, drop)
         }
         return best
     }
@@ -923,14 +972,21 @@ object Face {
         cv.restore()
         val black = 0xFF000000.toInt()
         // The disc lies under the plate, out of most of the room's light: a shade darker than the plate all over;
-        // the plate's upper edge, standing over it, casts a thin shadow across its top.
-        tp.shader = null; tp.color = Ui.alpha(black, if (col.dark) .15f else .1f); cv.drawRect(r, tp)
-        tp.shader = LinearGradient(0f, r.top, 0f, r.top + w[3] * .45f,
-            intArrayOf(Ui.alpha(black, if (col.dark) .55f else .4f), Ui.alpha(black, .1f), 0), floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
-        cv.drawRect(r, tp)
-        // And down its left side, the light coming a little from the left.
-        tp.shader = LinearGradient(r.left, 0f, r.left + w[3] * .5f, 0f, Ui.alpha(black, .25f), 0, Shader.TileMode.CLAMP)
-        cv.drawRect(r, tp); tp.shader = null
+        // the plate's upper edge, standing over it, casts its shadow across its top: a hard band, as a sharp edge a
+        // millimetre over a surface throws under a big light (the penumbra a fraction of the band), then a short
+        // softening; and a narrower one down its left side, the key a little to the left. The shadow lies on the
+        // disc, so it slides with it as the phone tips.
+        tp.shader = null; tp.color = Ui.alpha(black, if (col.dark) .12f else .07f); cv.drawRect(r, tp)
+        cv.save(); cv.translate(shift[0], shift[1])
+        val top = r.top; val left = r.left
+        tp.shader = LinearGradient(0f, top, 0f, top + 2.6f,
+            intArrayOf(Ui.alpha(black, if (col.dark) .6f else .46f), Ui.alpha(black, if (col.dark) .5f else .38f), Ui.alpha(black, .1f), 0),
+            floatArrayOf(0f, .42f, .58f, 1f), Shader.TileMode.CLAMP)
+        cv.drawRect(r.left - 9, top - 9, r.right + 9, r.bottom + 9, tp)
+        tp.shader = LinearGradient(left, 0f, left + 1.5f, 0f, intArrayOf(Ui.alpha(black, .28f), Ui.alpha(black, .2f), 0),
+            floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+        cv.drawRect(r.left - 9, top - 9, r.right + 9, r.bottom + 9, tp); tp.shader = null
+        cv.restore()
         cv.restore()
     }
 
@@ -949,11 +1005,15 @@ object Face {
         cv.drawCircle(0f, 0f, mid, tp); tp.style = Paint.Style.FILL
         tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 7.2f; tp.color = col.discPrint; tp.isFakeBoldText = true
         val each = 360f / 7
+        // Printed round the ring, as a ring is printed: each word along its own arc, its baseline a circle, its letters
+        // turned to the centre (under the window at the bottom, a smile), not set straight across it.
+        val base = mid + 2.5f
+        val arc = Path().apply { addArc(RectF(-base, -base, base, base), 90f + 40f, -80f) }
         for (k in 0 until 7) {
             val deg = (k - pos) * each
             val dd = ((deg % 360) + 360) % 360
             if (min(dd, 360 - dd) > 60) continue
-            cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.5f, tp); cv.restore()
+            cv.save(); cv.rotate(-deg); cv.drawTextOnPath(HebNum.WEEKDAYS[k], arc, 0f, 0f, tp); cv.restore()
         }
         tp.isFakeBoldText = false
         // The ring lies flat under the plate, in its shade: a little darker than the plate all over, and darker still
@@ -961,8 +1021,9 @@ object Face {
         // the bottom of the dial, so its inner edge is its upper one).
         val f0 = (DAY_R0 - 1) / (DAY_R1 + 1); val fw = 1 - f0
         val k = 0xFF000000.toInt()
-        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, Ui.alpha(k, if (col.dark) .6f else .45f), Ui.alpha(k, .14f), Ui.alpha(k, .1f), Ui.alpha(k, .18f)),
-            floatArrayOf(0f, f0, f0 + fw * .3f, f0 + fw * .8f, 1f), Shader.TileMode.CLAMP)
+        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, Ui.alpha(k, if (col.dark) .6f else .46f), Ui.alpha(k, if (col.dark) .5f else .38f),
+            Ui.alpha(k, .1f), Ui.alpha(k, .07f), Ui.alpha(k, .16f)),
+            floatArrayOf(0f, f0, f0 + fw * .11f, f0 + fw * .17f, f0 + fw * .8f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, DAY_R1 + 1, tp); tp.shader = null
         cv.restore()
     }

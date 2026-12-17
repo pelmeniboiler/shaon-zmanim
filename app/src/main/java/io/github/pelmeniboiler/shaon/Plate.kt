@@ -63,7 +63,11 @@ float3 studio(float3 r, float pr, float sh) {
     float3 below = mix(floorC, caseC, smoothstep(-.3 - pr * .4, 0., z));
     float3 flags = mix(below, float3(.03), smoothstep(-.02 - pr * .2, .05 + pr * .2, z));
     float hem = smoothstep(.34 - pr * .3, .74 + pr * .2, z);
-    float3 tent = mix(flags, float3(.8) * (1. + .28 * ka), hem) + .16 * smoothstep(.78, 1., z);
+    // Low in the hem (what a chamfer, a bevel or a facet sees) the diffuser is lit from the key's side and falls
+    // away round the other: a polished cut is bright on one side, dark on the other, as in any studio photograph.
+    // Overhead (what the flat plate sees) the falloff is gentler.
+    float kl = ka * (.28 + .3 * (1. - smoothstep(.8, .97, z)));
+    float3 tent = mix(flags, float3(.8) * (1. + kl), hem) + .16 * smoothstep(.78, 1., z);
     // Blurred by the finish the hole spreads and grows shallower: what it takes away stays the same.
     float hole = .045 / (.045 + pr * .7);
     float lens = 1. - .93 * hole * hole * smoothstep(cos(.06 + pr * .7), cos(.03), z);
@@ -175,7 +179,8 @@ float3 stone(float2 u, float3 v, float gi) {
     float rho = length(u); float th = atan(u.y, u.x);
     float s8 = th / (2. * PI) * 8.;
     float tilt = 0.; float az = 0.; float fid = 0.;
-    if (rho < .5) { tilt = 0.; fid = 0.; }
+    // Through the table the pavilion shows: its sixteen halves, each sending back its own part of the room.
+    if (rho < .5) { tilt = 0.; fid = 70. + floor(s8 * 2.); }
     else if (rho < .7) { float k = floor(s8) + .5; tilt = .3; az = k * PI / 4.; fid = 10. + k; }
     else if (rho < .88) { float k = floor(s8 + .5); tilt = .6; az = k * PI / 4.; fid = 30. + k; }
     else { float k = floor(s8 * 2. + .5); tilt = .76; az = k * PI / 8.; fid = 50. + k; }
@@ -187,7 +192,9 @@ float3 stone(float2 u, float3 v, float gi) {
     float3 col = studio(reflect(-v, n), .02, 1.) * Fs;
     // From inside: where this facet's light left the room, scrambled by the pavilion.
     float e1 = hash1(fid + gi * 7.13); float e2 = hash1(fid * 3.7 + gi * 1.9 + 4.);
-    float azi = th + e1 * 6.2832; float el = mix(.02, 1.95, e2 * e2);
+    // Spread evenly from overhead to below the horizon: a third of the facets show the flags, the floor or the lens,
+    // dark, among the bright: the black and white mosaic a stone is, not a gradient.
+    float azi = th + e1 * 6.2832; float el = mix(.02, 1.95, e2);
     float spread = diamond * .07;
     float3 dR = float3(sin(el + spread) * cos(azi - spread), sin(el + spread) * sin(azi - spread), cos(el + spread));
     float3 dG = float3(sin(el) * cos(azi), sin(el) * sin(azi), cos(el));
@@ -356,14 +363,19 @@ half4 main(float2 p) {
     // A hand is not quite flat along its length: bent down a little toward its tip to clear the dial, so its facets
     // turn through a spread of the room from hub to tip, and a light lies along it as a streak.
     float3 nl = normalize(float3(side * sin(tilt), rise + p.y * .0045, cos(tilt)));
-    // A cap: a low dome (its edge turned down some 25°, not a ball), polished, its rim rounded off to the side, the
-    // pin's hole sunk dark at its middle.
+    // The centre, seen from above: the hand's boss (the collar it is pressed on its pipe by), flat, its outer edge
+    // rounded over; on it, set down a fine dark gap, the cap that holds it, nearly flat, its edge a polished bevel
+    // (no hole: the cap covers the pipe). A counter's hand, too small for both, has only the cap.
     float pin = 1.;
     if (dome > 0.) {
         float2 q = p / dome; float rq = min(length(q), .999);
-        float lean = rq < .82 ? .45 * rq : .37 + (rq - .82) / .18 * .9;
-        nl = normalize(float3(q / max(rq, .001) * sin(lean), cos(lean)));
-        pin = smoothstep(.2, .27, rq);
+        float2 u = q / max(rq, .001);
+        float cap = dome > 3. ? .55 : 1.;
+        float lean;
+        if (rq > cap + .03) lean = rq < .86 ? .03 : (rq - .86) / .14 * 1.1;
+        else { float c0 = cap * .8; lean = rq < c0 ? .16 * rq / c0 : .16 + (rq - c0) / (cap - c0) * .75; }
+        nl = normalize(float3(u * sin(lean), cos(lean)));
+        if (cap < 1.) pin = 1. - .85 * (1. - smoothstep(.012, .03, abs(rq - cap - .015)));
     }
     float c = cos(ang); float s = sin(ang);
     float3 n = float3(c * nl.x - s * nl.y, s * nl.x + c * nl.y, nl.z);
@@ -404,7 +416,7 @@ half4 main(float2 p) {
     float r = length(p);
     if (r < rIn) {
         float lum = clamp(dot(hc, float3(.3, .55, .15)), 0., 1.);
-        float a = wallShadow(p, r, hl, .3) * lum * .42 + wallShadow(p, r, L, .7) * .2;
+        float a = wallShadow(p, r, hl, .3) * lum * .42 + wallShadow(p, r, L, .55) * .32;
         a = max(a, .32 * (1. - smoothstep(0., 3., rIn - r)));
         return half4(0., 0., 0., half(clamp(a, 0., .7)));
     }
@@ -481,7 +493,9 @@ half4 main(float2 p) {
             float3 dn = (goldN(Q) - goldN(G)) * smoothstep(.3, .8, float(Q.a));
             kr += dot(dn, dn);
         }
-        float a2g = .002 + min(.3 * kr, .2) + .03 * (1. - clamp(ga, 0., 1.));
+        // Frosted gold (blue between foil and polished) scatters: a broad, soft sheen, no mirror.
+        float frost = step(.4, applied) * (1. - smoothstep(.7, .9, applied));
+        float a2g = .002 + min(.3 * kr, .2) + .03 * (1. - clamp(ga, 0., 1.)) + frost * .14;
         float3 au = float3(1., .78, .36);
         float gnv = max(dot(gn, v), .02);
         float gpr = sqrt(sqrt(a2g));

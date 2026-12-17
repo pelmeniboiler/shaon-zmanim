@@ -63,8 +63,11 @@ object Enamel {
         c = mix(c, dusk, s(58f, 92f, a))
         c = mix(c, blue, s(98f, 120f, a))
         c = mix(c, night, s(118f, 140f, a))
+        // Fired enamel is a mineral colour, never a screen's: a fifth of the way to grey.
+        val lum = ((c shr 16 and 255) * .3f + (c shr 8 and 255) * .59f + (c and 255) * .11f).toInt()
+        c = mix(c, (0xFF shl 24) or (lum shl 16) or (lum shl 8) or lum, .18f)
         // The enamel is never quite even: a little mottled where it was laid and fired.
-        val k = 1 + grain * .03f
+        val k = 1 + grain * .045f
         fun ch(v: Int) = ((v and 255) * k).toInt().coerceIn(0, 255)
         return (0xFF shl 24) or (ch(c shr 16) shl 16) or (ch(c shr 8) shl 8) or ch(c)
     }
@@ -93,12 +96,16 @@ object Enamel {
             val h = ((r - r0) / (r1 - r0)).coerceIn(0f, 1f)
             val grain = noise(x * 1.7f, y * 1.7f, 3) + noise(x * 6f, y * 6f, 5) * .5f
             pix[yy * n + xx] = sky(phi, h, grain)
-            // The applied sun: a domed boss and twelve wedge rays, long and short, each two facets meeting at a ridge.
+            // The applied sun: a flat boss, frosted (sablé: blasted with fine sand, so it glows and never glints), its
+            // edge a narrow polished bevel; and twelve wedge rays, long and short, each two polished facets meeting at
+            // a ridge. Blue says the finish: 255 polished, 160 frosted, 0 the foil under the enamel.
             val dx = x - sx; val dy = y - sy; val d = hypot(dx, dy)
-            var nx = 0f; var ny = 0f; var cov = 0f
+            var nx = 0f; var ny = 0f; var cov = 0f; var fin = 255
             if (d < SUN_R + .3f) {
                 cov = ((SUN_R + .3f - d) / .3f).coerceIn(0f, 1f)
-                val u = (d / SUN_R).coerceAtMost(1f); nx = dx / max(d, .001f) * u * .55f; ny = dy / max(d, .001f) * u * .55f
+                val bev = ((d - (SUN_R - .45f)) / .45f).coerceIn(0f, 1f)
+                nx = dx / max(d, .001f) * bev * .6f; ny = dy / max(d, .001f) * bev * .6f
+                if (bev <= 0f) fin = 160
             } else if (d < 6.6f) {
                 for (j in 0 until 12) {
                     val ang = j * PI / 6; val ax = sin(ang).toFloat(); val ay = -cos(ang).toFloat()
@@ -117,7 +124,7 @@ object Enamel {
             }
             if (cov > 0f) {
                 gold[yy * n + xx] = ((cov * 255).toInt() shl 24) or ((((nx * .5f + .5f) * 255).toInt().coerceIn(0, 255)) shl 16) or
-                    ((((ny * .5f + .5f) * 255).toInt().coerceIn(0, 255)) shl 8) or 255
+                    ((((ny * .5f + .5f) * 255).toInt().coerceIn(0, 255)) shl 8) or fin
             }
         }
         val g = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(gold, 0, n, 0, 0, n, n) }
