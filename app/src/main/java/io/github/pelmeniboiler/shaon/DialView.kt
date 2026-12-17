@@ -198,7 +198,7 @@ class DialView(c: Context) : View(c) {
         }
         companion object { const val DUR = 900L }
     }
-    private val dayW = Wheel(); private val dateW = Wheel(); private val monthW = Wheel()
+    private val dayW = Wheel(); private val unitsW = Wheel(); private val tensW = Wheel(); private val monthW = Wheel()
 
     private fun calendar(t: Long): Cal {
         val min = t / 60_000
@@ -211,7 +211,16 @@ class DialView(c: Context) : View(c) {
         return Cal(min, day, d.dow, d.d, d.m, months, HebNum.year(d.y), scene).also { cal = it }
     }
 
-    private val dates = (1..30).map { HebNum.of(it) }
+    /**
+     * The big date's discs. The units: blank and א to ט, ten letters as a big date's units are ten figures. The tens: a
+     * star of six arms, blank, י, ט, י, כ, ל, so that it only ever steps forward: 15 and 16 are טו and טז, never
+     * the Name, so their tens is a ט between two arms of י. The letters bare, as the hours' are (יא, יב) and as a
+     * luach prints its days.
+     */
+    private val unitsL = listOf("", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט")
+    private val tensL = listOf("", "י", "ט", "י", "כ", "ל")
+    private fun units(d: Int) = if (d % 10 == 0) 0 else unitsL.indexOf(HebNum.letters(d).last().toString())
+    private fun tens(d: Int) = when { d < 10 -> 0; d < 15 -> 1; d < 17 -> 2; d < 20 -> 3; d < 30 -> 4; else -> 5 }
 
     /** The modern look: the sky and the day's scene in the window, the wheels under theirs, the plate, its light, the hands. */
     private fun watch(cv: Canvas) {
@@ -230,21 +239,27 @@ class DialView(c: Context) : View(c) {
         val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
         Face.lights(lit, col, tilt)
         // The enamel sky disc under its window, and the day's scene before it.
+        // Each layer under the dial slides against its openings as the phone is tipped, the deeper the further.
+        val skyShift = Face.parallax(Face.SKY_DEPTH, tilt); val discShift = Face.parallax(Face.DISC_DEPTH, tilt)
         cv.save()
         cv.clipPath(Face.slotPath(1.2f))
+        cv.translate(skyShift[0], skyShift[1])
         Enamel.draw(cv, px, sun, phase, cv.isHardwareAccelerated)
         Scene.draw(cv, k.scene, sun, phase, ms)
         cv.restore()
         // The wheels, under the plate.
         if (k.day != null) {
-            dayW.go(k.dow.toFloat(), 7, ms); dateW.go((k.date - 1).toFloat(), 30, ms)
+            dayW.go(k.dow.toFloat(), 7, ms)
+            unitsW.go(units(k.date).toFloat(), 10, ms); tensW.go(tens(k.date).toFloat(), 6, ms)
             monthW.go((k.month - 1).toFloat(), 13, ms)
-            Face.dayWheel(cv, context, dayW.pos(ms), col)
-            // The month's disc, thirteen labels, 9 mm across on an arbor to the window's left; the date's, thirty, would
-            // need one 21 mm across to its right (see docs/DIAL.md: a big date's two discs would fit where one can't).
-            Face.drum(cv, context, Face.DATE, dates, dateW.pos(ms), col, 7.4f, 1f, 57f)
-            Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f, -1f, 25f)
-            Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f)
+            Face.dayWheel(cv, context, dayW.pos(ms), col, skyShift)
+            // The big date: the units' ring and the tens' star on one arbor to the right of the pair (docs/DIAL.md).
+            val ua = Face.DATE_ARBOR + Face.TENS[0] - Face.UNITS[0]
+            Face.drum(cv, context, Face.UNITS, unitsL, unitsW.pos(ms), col, 15f, 1f, ua, shift = discShift)
+            Face.drum(cv, context, Face.TENS, tensL, tensW.pos(ms), col, 15f, 1f, Face.DATE_ARBOR, arms = 6, shift = discShift)
+            // The month's disc, thirteen names, on an arbor to the window's left.
+            Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f, -1f, 25f, shift = discShift)
+            Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f, shift = discShift)
         }
         Face.under(cv, context, px)
         val shaded = Face.plate(cv, context, px, lit, col, bmp, tilt)

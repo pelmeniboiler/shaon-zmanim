@@ -89,8 +89,21 @@ object Face {
      */
     const val SLOT_R0 = 44f; const val SLOT_R1 = 62f; const val SLOT_MID = 53f; const val SLOT_HALF = 9f
     const val SLOT_W = 1.05f; private const val SLOT_CORNER = .9f
-    /** The windows: date and month side by side over the centre, the year under it: centre, half-width, half-height. */
-    val DATE = floatArrayOf(14.5f, -24f, 7.5f, 5.2f); val MONTH = floatArrayOf(-7.5f, -24f, 12.5f, 5.2f)
+    /**
+     * The windows (centre, half-width, half-height). Over the centre the date, read as a Hebrew date is, the date then
+     * the month, so from the right: the date's tens and units in a pair (a big date, two discs where one would have
+     * to be 21 mm across), in an applied frame, and the month to their left. The year is under the centre.
+     */
+    val TENS = floatArrayOf(20.7f, -23f, 5.5f, 6.5f); val UNITS = floatArrayOf(7.3f, -23f, 5.5f, 6.5f)
+    val MONTH = floatArrayOf(-15.5f, -23f, 12.5f, 5.2f)
+    /** The big date's frame: its outside (a box round both windows, centre, half-width, half-height), its corners, its width. */
+    private val FRAME = floatArrayOf(14f, -23f, 13.9f, 8.2f); private const val FRAME_R = 2.4f; private const val FRAME_W = 1.7f
+    /**
+     * The big date's discs share one arbor, [DATE_ARBOR] units to the right of the tens window: the units on a ring
+     * ten letters round, the tens on a star of six arms inside the ring's hole, in the same plane, so the two letters
+     * stand at one depth (as Lange's outsize date has them).
+     */
+    const val DATE_ARBOR = 15f
     val YEAR = floatArrayOf(0f, 37.5f, 11.5f, 4.8f)
     /** The day wheel's arc window at the bottom: radii and half its span. */
     const val DAY_R0 = 50f; const val DAY_R1 = 60f; const val DAY_SPAN = .3f
@@ -172,7 +185,21 @@ object Face {
         val rho = hypot(x, y); val a = abs(atan2(y, x) - (PI / 2).toFloat())
         return max(abs(rho - (DAY_R0 + DAY_R1) / 2) - (DAY_R1 - DAY_R0) / 2, (a - DAY_SPAN) * rho)
     }
-    fun sdHoles(x: Float, y: Float) = min(min(sdSlot(x, y), sdDay(x, y)), min(sdBox(x, y, DATE), min(sdBox(x, y, MONTH), sdBox(x, y, YEAR))))
+    private fun sdDate(x: Float, y: Float) = min(sdBox(x, y, UNITS), sdBox(x, y, TENS))
+    private fun sdOthers(x: Float, y: Float) = min(min(sdSlot(x, y), sdDay(x, y)), min(sdBox(x, y, MONTH), sdBox(x, y, YEAR)))
+    fun sdHoles(x: Float, y: Float) = min(sdDate(x, y), sdOthers(x, y))
+
+    /**
+     * How far a thing [depth] units under the dial's face seems to slide against it with the phone tipped by [tilt]
+     * (as Plate tips the room): along the line of sight, so what lies deeper under a window moves against its edges.
+     */
+    fun parallax(depth: Float, tilt: FloatArray): FloatArray {
+        val x1 = -sin(tilt[1]); val z1 = cos(tilt[1])
+        val y2 = -z1 * sin(tilt[0]); val z2 = z1 * cos(tilt[0])
+        return floatArrayOf(depth * x1 / z2, depth * y2 / z2)
+    }
+    /** How deep under the dial's face the discs lie: the sky ring just under the dial; the calendar's discs under that. */
+    const val SKY_DEPTH = 2.75f; const val DISC_DEPTH = 5.8f
 
     /** The window as a path, to clip the sky disc to, [grow] wider all round (so that the clip's hard edge lies under the plate's smooth one). */
     fun slotPath(grow: Float = 0f) = Path().apply {
@@ -464,11 +491,19 @@ object Face {
             if (d < gr) { g[0] = .9f; g[1] = M_SEAT.toFloat(); return }
             if (d < gr + .45f) { val u = (d - gr) / .45f; g[0] = .9f * sqrt(1 - u * u) + .35f; g[1] = M_POLISH.toFloat(); return }
         }
-        val s = sdHoles(x, y)
+        val sd = sdDate(x, y); val so = sdOthers(x, y)
+        val s = min(sd, so)
         if (s < 0) { g[0] = -2.4f; g[1] = M_HOLE.toFloat(); return }
+        // The big date's frame, applied like the numerals (white gold, 0.17 mm proud), one piece round both windows
+        // with a bar between them; its edges polished, inside and out.
+        val fo = sdBox(x, y, FRAME, FRAME_R)
+        if (fo < 0f) {
+            val up = min(smooth(0f, .35f, sd), smooth(0f, .35f, -fo))
+            g[0] = .95f * up; g[1] = M_PIECE.toFloat(); return
+        }
         // The openings' chamfer, polished, at 30°: steep enough to read as a cut, shallow enough to mirror the room above
         // the horizon (at 45° it mirrors only the horizon, an even grey that reads as a drawn outline).
-        if (s < .9f) { g[0] = -(.9f - s) * .58f; g[1] = M_POLISH.toFloat(); return }
+        if (so < .9f) { g[0] = -(.9f - so) * .58f; g[1] = M_POLISH.toFloat(); return }
         // The plate: a raised ring for the numerals (a step dial), chamfered at both edges; the rehaut at the rim.
         var hh: Float; var m: Int
         when {
@@ -477,7 +512,7 @@ object Face {
             rho > RING -> { hh = .45f * (RING + .5f - rho) / .5f; m = M_POLISH }
             rho > GUILLOCHE + 1.4f -> { hh = .45f; m = M_RING }
             rho > GUILLOCHE + .9f -> { hh = .45f * (rho - GUILLOCHE - .9f) / .5f; m = M_POLISH }
-            s < 2.6f || rho > GUILLOCHE -> { hh = 0f; m = M_RESERVE }
+            min(s, fo + 1.1f) < 2.6f || rho > GUILLOCHE -> { hh = 0f; m = M_RESERVE }
             else -> { hh = 0f; m = M_CENTER }
         }
         if (pm > .04f) { val ph = hh + .95f * smooth(.3f, .72f, pm); if (ph > hh) { hh = ph; m = M_PIECE } }
@@ -786,28 +821,59 @@ object Face {
     private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
-     * A calendar disc seen through a window [w]: a flat disc a fraction of a millimetre under the plate, turning on
-     * an arbor off to the side ([side] -1 left, 1 right, [arm] units away), its labels printed round it, so the one at
-     * [pos] (an index, fractional while it jumps) stands in the window and the next slides in along the arc. (Drums on
-     * horizontal axles would need a cylinder some 18 mm round to carry thirty labels: no watch has the room.)
+     * A calendar disc seen through a window [w]: a flat disc under the plate (its labels printed round it, upright
+     * where they stand in the window), turning on an arbor off to the side ([side] -1 left, 1 right, [arm] units
+     * away), so the label at [pos] (an index, fractional while it jumps) stands in the window and the next slides in
+     * along the arc. [arms], if not 0, makes it a star of that many arms, as the big date's tens are, the plate of the
+     * movement showing dark between them while it turns. [shift] is how far it seems to slide with the phone tipped.
+     * (Drums on horizontal axles would need a cylinder some 18 mm round to carry thirty labels: no watch has the room.)
      */
-    fun drum(cv: Canvas, c: Context, w: FloatArray, labels: List<String>, pos: Float, col: Colors, size: Float, side: Float = 1f, arm: Float = 30f) {
+    fun drum(cv: Canvas, c: Context, w: FloatArray, labels: List<String>, pos: Float, col: Colors, size: Float, side: Float = 1f,
+             arm: Float = 30f, arms: Int = 0, shift: FloatArray = floatArrayOf(0f, 0f)) {
         val r = RectF(w[0] - w[2] - 1, w[1] - w[3] - 1, w[0] + w[2] + 1, w[1] + w[3] + 1)
         cv.save(); cv.clipRect(r)
-        tp.shader = null; tp.color = col.disc; cv.drawRect(r, tp)
+        val each = 360f / labels.size
+        val cx = w[0] + side * arm; val cy = w[1]
+        tp.shader = null
+        if (arms > 0) {
+            // The movement's plate, under the star: grey steel, in deep shade.
+            tp.color = if (col.dark) 0xFF0B0C0E.toInt() else 0xFF5E6064.toInt(); cv.drawRect(r, tp)
+            cv.save(); cv.translate(shift[0], shift[1])
+            tp.color = col.disc
+            // Each arm a paddle as wide as the window and a little more, narrowing to the hub.
+            val tipW = Math.toDegrees(kotlin.math.atan((w[2] + 1.6f) / arm).toDouble()).toFloat()
+            for (k in 0 until arms) {
+                // Arm k points where label k stands: the window's centre turned (k - pos) steps about the arbor.
+                val th = Math.toRadians(((k - pos) * each * side).toDouble())
+                val dl = Math.toRadians(tipW.toDouble())
+                fun px(f: Double, rr: Float) = cx - side * cos(f).toFloat() * rr
+                fun py(f: Double, rr: Float) = cy - side * sin(f).toFloat() * rr
+                // Its tip an arc just past the window's far corners: inside the units ring's hole, which it shares a plane with.
+                val ro = hypot(arm + w[2], w[3]) + .7f; val ri = arm - w[2] - 2.5f
+                val path = Path().apply {
+                    moveTo(px(th - dl, ri), py(th - dl, ri))
+                    for (j in 0..8) { val f = th - dl + 2 * dl * j / 8; lineTo(px(f, ro), py(f, ro)) }
+                    lineTo(px(th + dl, ri), py(th + dl, ri))
+                    lineTo(px(th, 3f), py(th, 3f)); close()
+                }
+                cv.drawPath(path, tp)
+            }
+            cv.restore()
+        } else {
+            tp.color = col.disc; cv.drawRect(r, tp)
+        }
+        cv.save(); cv.translate(shift[0], shift[1])
         tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = size; tp.color = col.discPrint
         tp.isFakeBoldText = true
-        // The labels a window's height and a little apart along the disc's rim.
-        val pitch = w[3] * 2.3f
-        val each = Math.toDegrees((pitch / arm).toDouble()).toFloat()
-        val cx = w[0] + side * arm; val cy = w[1]
         val base = kotlin.math.floor(pos).toInt()
         for (k in base - 1..base + 2) {
             val label = labels[Math.floorMod(k, labels.size)]
+            if (label.isEmpty()) continue
             cv.save(); cv.rotate((k - pos) * each * side, cx, cy)
             cv.drawText(label, w[0], w[1] + size * .36f, tp); cv.restore()
         }
         tp.isFakeBoldText = false
+        cv.restore()
         val black = 0xFF000000.toInt()
         // The disc lies under the plate, out of most of the room's light: a shade darker than the plate all over;
         // the plate's upper edge, standing over it, casts a thin shadow across its top.
@@ -822,16 +888,17 @@ object Face {
     }
 
     /** The day wheel under its arc: the weekdays around a ring, [pos] the one at the window (fractional while it jumps). */
-    fun dayWheel(cv: Canvas, c: Context, pos: Float, col: Colors) {
+    fun dayWheel(cv: Canvas, c: Context, pos: Float, col: Colors, shift: FloatArray = floatArrayOf(0f, 0f)) {
         cv.save()
+        cv.translate(shift[0], shift[1])
         // Only what shows under its own window at the bottom: the rest of the wheel lies hidden under the plate.
         cv.clipRect(-DAY_R1 - 2, DAY_R0 * .6f, DAY_R1 + 2, DAY_R1 + 2)
         val mid = (DAY_R0 + DAY_R1) / 2
         cv.clipPath(Path().apply {
-            addCircle(0f, 0f, DAY_R1 + 1, Path.Direction.CW); addCircle(0f, 0f, DAY_R0 - 1, Path.Direction.CCW)
+            addCircle(0f, 0f, DAY_R1 + 3, Path.Direction.CW); addCircle(0f, 0f, DAY_R0 - 3, Path.Direction.CCW)
             fillType = Path.FillType.WINDING
         })
-        tp.style = Paint.Style.STROKE; tp.strokeWidth = DAY_R1 - DAY_R0 + 2; tp.color = col.disc
+        tp.style = Paint.Style.STROKE; tp.strokeWidth = DAY_R1 - DAY_R0 + 8; tp.color = col.disc
         cv.drawCircle(0f, 0f, mid, tp); tp.style = Paint.Style.FILL
         tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = 8f; tp.color = col.discPrint; tp.isFakeBoldText = true
         val each = 360f / 7

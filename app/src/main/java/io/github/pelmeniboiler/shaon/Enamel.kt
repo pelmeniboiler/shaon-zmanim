@@ -167,7 +167,7 @@ object Enamel {
             s.setFloatUniform("r0", Face.SLOT_R0); s.setFloatUniform("r1", Face.SLOT_R1)
             s.setFloatUniform("texel", 2 * EXT / gb.width)
             paint.shader = s
-            cv.drawCircle(0f, 0f, Face.SLOT_R1 + 2f, paint)
+            cv.drawCircle(0f, 0f, Face.SLOT_R1 + 3.5f, paint)
             paint.shader = null
         } else {
             cv.save(); cv.rotate(rot)
