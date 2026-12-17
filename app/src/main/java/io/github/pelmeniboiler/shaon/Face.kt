@@ -615,9 +615,9 @@ object Face {
                 val i0 = kotlin.math.floor(u).toInt(); val f = u - i0
                 val g0 = Sky.hash(Math.floorMod(i0, bins), 7, 11) - .5f; val g1 = Sky.hash(Math.floorMod(i0 + 1, bins), 7, 11) - .5f
                 val g = g0 + (g1 - g0) * f * f * (3 - 2 * f)
-                // Toward the centre the lines crowd closer than a pixel (900 round: inside some 20 units, each finer
+                // Toward the centre the lines crowd closer than a pixel (900 round: inside some 30 units, each finer
                 // than the bake's sample), and a camera sees there only their mean: the lines fade into a soft sheen.
-                val fade = smooth(4f, 24f, rho)
+                val fade = smooth(8f, 36f, rho)
                 val dTh = .05f * g * fade
                 o[0] = -ry * dTh; o[1] = rx * dTh
                 o[2] = .5f; o[3] = ((.5f + g) * fade).coerceIn(0f, 1f)
