@@ -324,12 +324,14 @@ half4 main(float2 p) {
     // A hand is not quite flat along its length: bent down a little toward its tip to clear the dial, so its facets
     // turn through a spread of the room from hub to tip, and a light lies along it as a streak.
     float3 nl = normalize(float3(side * sin(tilt), rise + p.y * .0045, cos(tilt)));
-    // A cap: a low dome, polished, the pin's hole sunk dark at its middle.
+    // A cap: a low dome (its edge turned down some 25°, not a ball), polished, its rim rounded off to the side, the
+    // pin's hole sunk dark at its middle.
     float pin = 1.;
     if (dome > 0.) {
-        float2 q = p / dome; float rr = min(dot(q, q), .97);
-        nl = normalize(float3(q * .75, sqrt(1. - rr)));
-        pin = smoothstep(.22, .3, sqrt(rr));
+        float2 q = p / dome; float rq = min(length(q), .999);
+        float lean = rq < .82 ? .45 * rq : .37 + (rq - .82) / .18 * .9;
+        nl = normalize(float3(q / max(rq, .001) * sin(lean), cos(lean)));
+        pin = smoothstep(.2, .27, rq);
     }
     float c = cos(ang); float s = sin(ang);
     float3 n = float3(c * nl.x - s * nl.y, s * nl.x + c * nl.y, nl.z);

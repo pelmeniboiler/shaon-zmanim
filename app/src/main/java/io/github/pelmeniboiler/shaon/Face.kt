@@ -851,11 +851,13 @@ object Face {
             cv.save(); cv.rotate(-deg); cv.drawText(HebNum.WEEKDAYS[k], 0f, mid + 2.8f, tp); cv.restore()
         }
         tp.isFakeBoldText = false
-        // The ring's curve across its width.
-        // The ring is a shallow cone: lit along its inner half, dark at its edges, a highlight band between.
+        // The ring lies flat under the plate, in its shade: a little darker than the plate all over, and darker still
+        // along its inner edge, where the plate's edge stands between it and the light overhead (the window is at
+        // the bottom of the dial, so its inner edge is its upper one).
         val f0 = (DAY_R0 - 1) / (DAY_R1 + 1); val fw = 1 - f0
-        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, Ui.alpha(0xFF000000.toInt(), .4f), Ui.alpha(0xFFFFFFFF.toInt(), if (col.dark) .08f else .25f), 0, Ui.alpha(0xFF000000.toInt(), .45f)),
-            floatArrayOf(0f, f0, f0 + fw * .3f, f0 + fw * .55f, 1f), Shader.TileMode.CLAMP)
+        val k = 0xFF000000.toInt()
+        tp.shader = RadialGradient(0f, 0f, DAY_R1 + 1, intArrayOf(0, Ui.alpha(k, if (col.dark) .6f else .45f), Ui.alpha(k, .14f), Ui.alpha(k, .1f), Ui.alpha(k, .18f)),
+            floatArrayOf(0f, f0, f0 + fw * .3f, f0 + fw * .8f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(0f, 0f, DAY_R1 + 1, tp); tp.shader = null
         cv.restore()
     }
