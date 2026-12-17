@@ -110,7 +110,7 @@ object Enamel {
                     ((((ny * .5f + .5f) * 255).toInt().coerceIn(0, 255)) shl 8) or 255
             }
         }
-        val g = Bitmap.createBitmap(gold, n, n, Bitmap.Config.ARGB_8888)
+        val g = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(gold, 0, n, 0, 0, n, n) }
         // The paillons: little stars of gold foil, laid on the night and fired under a last clear coat.
         val cv = Canvas(g); cv.scale(k, k); cv.translate(EXT, EXT)
         val foil = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF808000.toInt() }

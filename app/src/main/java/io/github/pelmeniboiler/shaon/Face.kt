@@ -72,10 +72,16 @@ object Face {
             goldLit = 0xFFFFFFFF.toInt(), goldMid = 0xFFC3C9D2.toInt(), goldShade = 0xFF5E6776.toInt(), accent = p.primary)
     }
 
-    // The geometry, in the dial's units (220 across, the centre at 0, 0, y down; a unit is about 0.18 mm on a 40 mm dial).
+    // The geometry, in the dial's units (220 across, the centre at 0, 0, y down): a unit is 0.18 mm, the case 40 mm
+    // across and the dial 37.8 mm. Every part is sized to be made: see docs/DIAL.md, "Scale".
     const val R = 104f
     private const val GUILLOCHE = 66.5f; private const val RING = 83f
-    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f; private const val CUP = 5.5f
+    val SUBS = listOf(-35f to 30f, 35f to 30f); const val SUB_R = 20f
+    /**
+     * A counter's recess: coined into a dial half a millimetre thick, so no deeper than a third of one: a step of
+     * 0.15 mm at its rim, its floor dished a further 0.18 mm to the middle. (The discs turn close under the dial.)
+     */
+    private const val CUP = 1f; private const val CUP_STEP = .8f
     /**
      * The lunisolar window: a wedge, an annular sector about the dial's centre over the top, its sides running
      * straight toward the centre, [SLOT_W] radians either side of straight up; its corners rounded only as far as
@@ -91,10 +97,10 @@ object Face {
     /** The room's light: from above, a little to the left (toward the light, y down). */
     const val LX = -.38f; const val LY = -.925f
     /** The gems: set on the chapter ring at the day's zmanim (in sha'ot zmaniyot, so always at the same places). */
-    private const val GEM_R = 85.9f
+    private const val GEM_R = 86.2f
     private val GEMS: List<Triple<Float, Float, Float>> by lazy {
         Zmanim.Zman.entries.filter { it.hours > 0 && it.hours < 12 }.map {
-            val a = ang(it.hours); Triple(x(a, GEM_R), y(a, GEM_R), if (it == Zmanim.Zman.CHATZOT) 2.1f else 1.6f)
+            val a = ang(it.hours); Triple(x(a, GEM_R), y(a, GEM_R), if (it == Zmanim.Zman.CHATZOT) 2f else 1.75f)
         }
     }
 
@@ -177,8 +183,8 @@ object Face {
         close()
     }
 
-    /** The cup's floor height at [d] from a subdial's centre: a unit and a half down at the rim (a steep polished step), [CUP] more in the middle: a bowl, as the Speedmaster's counters are sunk and the Marlin Jet's dial is dished. */
-    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R)) - 1.5f
+    /** The cup's floor height at [d] from a subdial's centre: [CUP_STEP] down at the rim (a polished step), [CUP] more in the middle: a shallow dish, as the Speedmaster's counters are sunk. */
+    fun cupH(d: Float) = -CUP * (1 - (d / SUB_R) * (d / SUB_R)) - CUP_STEP
 
     // The materials.
     private const val M_CENTER = 1; private const val M_RESERVE = 2; private const val M_RING = 3; private const val M_CHAPTER = 4
@@ -225,12 +231,13 @@ object Face {
 
         // 2. The heights, and what each place is made of.
         val h = FloatArray(n); val hn = FloatArray(n); val mat = ByteArray(n)
-        // Where a numeral's face is filled with lacquer: inside a thin rim of its gold, a third of a unit (0.06 mm) wide.
+        // Where a numeral's face is filled with lacquer: inside a rim of its gold some 0.08 mm wide, as thin as a wall
+        // that holds lacquer is cut (Rolex's lume-filled numerals have about that).
         val fill = ByteArray(n)
         val g = FloatArray(2)
         for (yy in 0 until q) for (xx in 0 until q) {
             val i = yy * q + xx
-            fill[i] = (smooth(.93f, .99f, pm!![i]) * 127).toInt().toByte()
+            fill[i] = (smooth(.965f, .995f, pm!![i]) * 127).toInt().toByte()
             geo(ux(xx), ux(yy), pm!![i], g)
             h[i] = g[0]; mat[i] = g[1].toInt().toByte()
             // For the slopes, the openings' walls left out: their floors are not part of the plate.
@@ -444,7 +451,7 @@ object Face {
             val ddx = x - sx; val ddy = y - sy; val d = sqrt(ddx * ddx + ddy * ddy)
             if (d >= SUB_R) continue
             val floor = cupH(d)
-            val rim = -(SUB_R - d) * 2f
+            val rim = -(SUB_R - d) * 1.4f
             var hh = max(floor, rim); var m = if (rim > floor) M_POLISH else M_CUP
             val top = cupH(SUB_IN) + SUB_TALL
             val bt = subBaton(ddx, ddy)
@@ -455,7 +462,7 @@ object Face {
         for ((gx, gy, gr) in GEMS) {
             val d = hypot(x - gx, y - gy)
             if (d < gr) { g[0] = .9f; g[1] = M_SEAT.toFloat(); return }
-            if (d < gr + .55f) { val u = (d - gr) / .55f; g[0] = .9f * sqrt(1 - u * u) + .35f; g[1] = M_POLISH.toFloat(); return }
+            if (d < gr + .45f) { val u = (d - gr) / .45f; g[0] = .9f * sqrt(1 - u * u) + .35f; g[1] = M_POLISH.toFloat(); return }
         }
         val s = sdHoles(x, y)
         if (s < 0) { g[0] = -2.4f; g[1] = M_HOLE.toFloat(); return }
@@ -777,39 +784,36 @@ object Face {
     private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
-     * A drum seen through a window [w]: a cylinder turning on a horizontal axle, its labels
-     * printed around it at [pos] (an index, fractional while it turns), each foreshortened as it
-     * rolls over the top or under; lit from above, a soft highlight a little over its middle,
-     * darker as it turns away.
+     * A calendar disc seen through a window [w]: a flat disc a fraction of a millimetre under the plate, turning on
+     * an arbor off to the side ([side] -1 left, 1 right, [arm] units away), its labels printed round it, so the one at
+     * [pos] (an index, fractional while it jumps) stands in the window and the next slides in along the arc. (Drums on
+     * horizontal axles would need a cylinder some 18 mm round to carry thirty labels: no watch has the room.)
      */
-    fun drum(cv: Canvas, c: Context, w: FloatArray, labels: List<String>, pos: Float, col: Colors, size: Float) {
+    fun drum(cv: Canvas, c: Context, w: FloatArray, labels: List<String>, pos: Float, col: Colors, size: Float, side: Float = 1f, arm: Float = 30f) {
         val r = RectF(w[0] - w[2] - 1, w[1] - w[3] - 1, w[0] + w[2] + 1, w[1] + w[3] + 1)
         cv.save(); cv.clipRect(r)
         tp.shader = null; tp.color = col.disc; cv.drawRect(r, tp)
         tp.typeface = Ui.frank(c); tp.textAlign = Paint.Align.CENTER; tp.textSize = size; tp.color = col.discPrint
         tp.isFakeBoldText = true
-        val rc = w[3] * 1.5f; val each = 2.1f * w[3] / rc
+        // The labels a window's height and a little apart along the disc's rim.
+        val pitch = w[3] * 2.3f
+        val each = Math.toDegrees((pitch / arm).toDouble()).toFloat()
+        val cx = w[0] + side * arm; val cy = w[1]
         val base = kotlin.math.floor(pos).toInt()
         for (k in base - 1..base + 2) {
-            val phi = (k - pos) * each
-            if (abs(phi) > 1.45f) continue
             val label = labels[Math.floorMod(k, labels.size)]
-            cv.save(); cv.translate(w[0], w[1] + rc * sin(phi)); cv.scale(1f, cos(phi))
-            cv.drawText(label, 0f, size * .36f, tp); cv.restore()
+            cv.save(); cv.rotate((k - pos) * each * side, cx, cy)
+            cv.drawText(label, w[0], w[1] + size * .36f, tp); cv.restore()
         }
         tp.isFakeBoldText = false
-        val black = 0xFF000000.toInt(); val white = 0xFFFFFFFF.toInt()
-        // The drum lies under the plate, out of most of the room's light: a shade darker than the plate all over. Its
-        // face is barely curved across the opening, falling off a little toward the bottom as it turns away; the
-        // plate's upper edge, standing over it, casts a thin shadow across its top.
+        val black = 0xFF000000.toInt()
+        // The disc lies under the plate, out of most of the room's light: a shade darker than the plate all over;
+        // the plate's upper edge, standing over it, casts a thin shadow across its top.
         tp.shader = null; tp.color = Ui.alpha(black, if (col.dark) .15f else .1f); cv.drawRect(r, tp)
-        tp.shader = LinearGradient(0f, r.top, 0f, r.bottom,
-            intArrayOf(0, 0, Ui.alpha(black, .16f)), floatArrayOf(0f, .7f, 1f), Shader.TileMode.CLAMP)
-        cv.drawRect(r, tp)
         tp.shader = LinearGradient(0f, r.top, 0f, r.top + w[3] * .45f,
             intArrayOf(Ui.alpha(black, if (col.dark) .55f else .4f), Ui.alpha(black, .1f), 0), floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(r, tp)
-        // And down its left wall, the light coming a little from the left.
+        // And down its left side, the light coming a little from the left.
         tp.shader = LinearGradient(r.left, 0f, r.left + w[3] * .5f, 0f, Ui.alpha(black, .25f), 0, Shader.TileMode.CLAMP)
         cv.drawRect(r, tp); tp.shader = null
         cv.restore()
@@ -946,13 +950,15 @@ object Face {
         }
         hp.shader = null
         cv.restore()
+        // Its cap: no smaller than half a millimetre across, over the pipe it is pressed on.
+        val cap = max(w * 1.25f, 1.4f)
         if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
             cv.save(); cv.translate(cx, cy)
-            hp.shader = Plate.steel(11 + (if (cx > 0) 2 else 0) + (if (len > 12) 1 else 0), 0f, cx, cy, !col.dark, dome = w * 1.25f)
-            cv.drawCircle(0f, 0f, w * 1.25f, hp); hp.shader = null; cv.restore()
+            hp.shader = Plate.steel(11 + (if (cx > 0) 2 else 0) + (if (len > 12) 1 else 0), 0f, cx, cy, !col.dark, dome = cap)
+            cv.drawCircle(0f, 0f, cap, hp); hp.shader = null; cv.restore()
         } else {
-            hp.shader = RadialGradient(cx + LX * w * .6f, cy + LY * w * .6f, w * 1.8f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
-            cv.drawCircle(cx, cy, w * 1.25f, hp); hp.shader = null
+            hp.shader = RadialGradient(cx + LX * w * .6f, cy + LY * w * .6f, cap * 1.4f, intArrayOf(col.handLit, col.handShade), null, Shader.TileMode.CLAMP)
+            cv.drawCircle(cx, cy, cap, hp); hp.shader = null
         }
     }
 

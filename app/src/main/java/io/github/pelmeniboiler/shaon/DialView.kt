@@ -240,8 +240,10 @@ class DialView(c: Context) : View(c) {
             dayW.go(k.dow.toFloat(), 7, ms); dateW.go((k.date - 1).toFloat(), 30, ms)
             monthW.go((k.month - 1).toFloat(), 13, ms)
             Face.dayWheel(cv, context, dayW.pos(ms), col)
-            Face.drum(cv, context, Face.DATE, dates, dateW.pos(ms), col, 7.4f)
-            Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f)
+            // The month's disc, thirteen labels, 9 mm across on an arbor to the window's left; the date's, thirty, would
+            // need one 21 mm across to its right (see docs/DIAL.md: a big date's two discs would fit where one can't).
+            Face.drum(cv, context, Face.DATE, dates, dateW.pos(ms), col, 7.4f, 1f, 57f)
+            Face.drum(cv, context, Face.MONTH, k.months, monthW.pos(ms), col, 7f, -1f, 25f)
             Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f)
         }
         Face.under(cv, context, px)
