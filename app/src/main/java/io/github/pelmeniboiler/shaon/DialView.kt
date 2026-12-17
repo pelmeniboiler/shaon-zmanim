@@ -215,7 +215,9 @@ class DialView(c: Context) : View(c) {
 
     /** The modern look: the sky and the day's scene in the window, the wheels under theirs, the plate, its light, the hands. */
     private fun watch(cv: Canvas) {
-        val s = width / 220f
+        // The dial's 220 units and a little more about them, for the case's shadow on the page.
+        val s = width / 228f
+        val px = (width * 220f / 228f).toInt()
         cv.save(); cv.translate(width / 2f, height / 2f); cv.scale(s, s)
         val n = now
         val ms = android.os.SystemClock.uptimeMillis()
@@ -238,15 +240,15 @@ class DialView(c: Context) : View(c) {
             Face.drum(cv, context, Face.YEAR, listOf(k.year), 0f, col, 7f)
         }
         val day = Sky.smooth(-.12f, .25f, sin(Math.toRadians(sun)).toFloat())
-        Face.under(cv, context, width, day)
+        Face.under(cv, context, px, day)
         val light = Sky.light(sun, phase)
         val warm = k.scene.flames.coerceAtMost(9) / 9f * night
         val lit = if (warm > 0) Sky.Light(Ui.blend(light.color, 0xFFFFA24A.toInt(), warm), light.strength + warm * .35f, light.dirDeg) else light
-        val shaded = Face.plate(cv, context, width, lit, col, bmp, tilt)
+        val shaded = Face.plate(cv, context, px, lit, col, bmp, tilt)
         // The sky wheel's own light, spilling out of its slot onto the plate: strong by day, the moon's faint at night.
         val illum = ((1 - cos(phase * 2 * Math.PI)) / 2).toFloat()
-        Face.slotGlow(cv, context, width, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .4f else .7f) + (1 - day) * .12f * illum + warm * .3f)
-        Face.sheen(cv, context, width, lit, col, shaded)
+        Face.slotGlow(cv, context, px, Ui.blend(0xFFDDEBFF.toInt(), lit.color, .35f), day * (if (col.dark) .4f else .7f) + (1 - day) * .12f * illum + warm * .3f)
+        Face.sheen(cv, context, px, lit, col, shaded)
         val la = Math.toRadians(lit.dirDeg)
         val lx = cos(la).toFloat(); val ly = -sin(la).toFloat()
         if (!shaded) Face.gems(cv, col, lit, ms)
@@ -258,6 +260,7 @@ class DialView(c: Context) : View(c) {
             Face.hand(cv, (-n.hourF * 30).toFloat(), lx, ly, col)
         }
         Face.crystal(cv, lit, col, tilt)
+        Face.case(cv, col, Ui.pal(context).pageTop)
         cv.restore()
     }
 

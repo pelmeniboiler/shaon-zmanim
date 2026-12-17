@@ -321,7 +321,9 @@ uniform float ang; uniform float2 at; uniform float tilt; uniform float blued; u
  */
 half4 main(float2 p) {
     float side = p.x >= 0. ? 1. : -1.;
-    float3 nl = normalize(float3(side * sin(tilt), rise, cos(tilt)));
+    // A hand is not quite flat along its length: bent down a little toward its tip to clear the dial, so its facets
+    // turn through a spread of the room from hub to tip, and a light lies along it as a streak.
+    float3 nl = normalize(float3(side * sin(tilt), rise + p.y * .0045, cos(tilt)));
     // A cap: a low dome, polished, the pin's hole sunk dark at its middle.
     float pin = 1.;
     if (dome > 0.) {
@@ -346,6 +348,74 @@ half4 main(float2 p) {
     return half4(half3(sqrt(shoulder(max(col * mix(.08, 1., pin), 0.)))), 1.);
 }
 """
+
+    /**
+     * The case about the dial, as seen from above: the bezel's inner chamfer, polished, falling to the crystal; its
+     * top rounded over and falling away outside, polished too; stainless steel. Inside its edge, the shadow its wall
+     * casts on the dial: it stands [H] over the plate, so the hour's low light and the softbox each throw a crescent
+     * from the side they come from, and at the wall's foot the dial sees less of the room.
+     */
+    internal const val CASE = COMMON + """
+uniform float rIn; uniform float rOut; uniform float H; uniform float3 page;
+
+float wallShadow(float2 p, float r, float3 d, float soft) {
+    float2 u = d.xy / max(length(d.xy), .001);
+    float pd = dot(p, u);
+    float t = -pd + sqrt(max(pd * pd - (r * r - rIn * rIn), 0.));
+    float rise = t * d.z / max(length(d.xy), .001);
+    return 1. - smoothstep(H * (1. - soft), H * (1. + soft), rise);
+}
+
+half4 main(float2 p) {
+    float r = length(p);
+    if (r < rIn) {
+        float lum = clamp(dot(hc, float3(.3, .55, .15)), 0., 1.);
+        float a = wallShadow(p, r, hl, .3) * lum * .42 + wallShadow(p, r, L, .7) * .2;
+        a = max(a, .32 * (1. - smoothstep(0., 3., rIn - r)));
+        return half4(0., 0., 0., half(clamp(a, 0., .7)));
+    }
+    float2 u = p / r;
+    float s = (r - rIn) / (rOut - rIn);
+    // The profile across: the chamfer, a fifth of the way, tilted 42° in; then the top, rounding over from 8° in to
+    // 78° out at the outer edge.
+    float th = s < .2 ? -.73 : mix(-.14, 1.36, pow((s - .2) / .8, 1.4));
+    float3 n = normalize(float3(u * sin(th), cos(th)));
+    float3 v = normalize(up * 900. - float3(p, 30.));
+    float nv = max(dot(n, v), .02);
+    float3 f0 = float3(.56, .57, .58);
+    float pr = s < .2 ? .05 : .08;
+    float3 col = studio(reflect(-v, n), pr, 1.) * dfg(f0, 1. - pr, nv);
+    float3 h = normalize(hl + v);
+    float nh = max(dot(n, h), 0.); float lh = max(dot(hl, h), .05);
+    float a2 = pr * pr * pr * pr + .0015;
+    float D = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
+    col += hc * min(D * .25 / (lh * lh), 40.) * (f0 + (1. - f0) * pow(1. - lh, 5.)) * max(dot(n, hl), 0.) * 1.4;
+    // A fine dark line where the chamfer turns over into the top, as two polished faces meet.
+    col *= mix(1., .55, 1. - smoothstep(0., .06, abs(s - .2)));
+    float cov = smoothstep(rIn - .35, rIn + .35, r) * smoothstep(rOut + .4, rOut - .4, r);
+    return half4(half3(sqrt(shoulder(max(col, 0.))) * cov), half(cov));
+}
+"""
+
+    private var caseShader: RuntimeShader? = null
+
+    /** The case, drawn about the dial (centred at 0, 0): from radius [rIn] to [rOut], [h] above the plate; [page] what lies about it. */
+    fun case(cv: Canvas, rIn: Float, rOut: Float, h: Float, page: FloatArray) {
+        val s = caseShader ?: RuntimeShader(CASE).also { caseShader = it }
+        lightsOn(s)
+        // Below the horizon the case's outer flank sees the page it lies on, not a dial.
+        s.setFloatUniform("floorC", page[0] * .8f, page[1] * .8f, page[2] * .8f)
+        s.setFloatUniform("rIn", rIn); s.setFloatUniform("rOut", rOut); s.setFloatUniform("H", h)
+        s.setFloatUniform("page", page[0], page[1], page[2])
+        casePaint.shader = s
+        val ring = android.graphics.Path().apply {
+            fillType = android.graphics.Path.FillType.EVEN_ODD
+            addCircle(0f, 0f, rOut + 1f, android.graphics.Path.Direction.CW); addCircle(0f, 0f, rIn - 18f, android.graphics.Path.Direction.CW)
+        }
+        cv.drawPath(ring, casePaint)
+        casePaint.shader = null
+    }
+    private val casePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var shader: RuntimeShader? = null
     private var bound: List<Bitmap>? = null

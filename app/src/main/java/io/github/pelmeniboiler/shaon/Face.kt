@@ -127,7 +127,8 @@ object Face {
         val g = bk.gbuf
         gpu = g != null && android.os.Build.VERSION.SDK_INT >= 33 && cv.isHardwareAccelerated
         if (gpu && g != null) {
-            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), lin(col.accent), col.dark, tilt)
+            // The numerals' lacquer: a deep cobalt, darker than the theme's accent, as a pigment under a gloss reads.
+            Plate.draw(cv, g, L, F, light, lin(col.base), lin(col.metal), lin(col.accent).map { it * .55f }.toFloatArray(), col.dark, tilt)
             cv.drawBitmap(bk.over, null, RectF(-110f, -110f, 110f, 110f), paint)
             return true
         }
@@ -138,7 +139,7 @@ object Face {
     private fun smooth(a: Float, b: Float, x: Float) = Sky.smooth(a, b, x)
 
     // The openings, as signed distances (negative inside).
-    private fun sdBox(x: Float, y: Float, b: FloatArray, r: Float = 1.6f): Float {
+    private fun sdBox(x: Float, y: Float, b: FloatArray, r: Float = .9f): Float {
         val qx = abs(x - b[0]) - b[2] + r; val qy = abs(y - b[1]) - b[3] + r
         return hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - r
     }
@@ -749,7 +750,7 @@ object Face {
         hp.shader = null
         // The edge: a dark line where the crystal meets the bezel, and the caustic across from the light.
         hp.style = Paint.Style.STROKE
-        hp.strokeWidth = 1.2f; hp.color = Ui.alpha(0xFF000000.toInt(), if (col.dark) .5f else .25f); cv.drawCircle(0f, 0f, R - .5f, hp)
+        if (!gpu) { hp.strokeWidth = 1.2f; hp.color = Ui.alpha(0xFF000000.toInt(), if (col.dark) .5f else .25f); cv.drawCircle(0f, 0f, R - .5f, hp) }
         val deg = Math.toDegrees(atan2(-LY.toDouble(), -LX.toDouble())).toFloat()
         hp.strokeWidth = 1.6f
         hp.shader = SweepGradient(0f, 0f, intArrayOf(0, Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .3f), .55f), 0), floatArrayOf(.0f, .06f, .12f))
@@ -757,6 +758,33 @@ object Face {
         cv.drawCircle(0f, 0f, R - 2.2f, hp)
         hp.shader = null; hp.style = Paint.Style.FILL
         cv.restore()
+    }
+
+    /** The case's bezel, outside the dial's edge, and how far it stands over the plate. */
+    const val CASE_IN = 104.2f; const val CASE_OUT = 110f; private const val CASE_H = 7f
+
+    /**
+     * The case about the dial: stainless steel, its bezel polished, a chamfer falling inward to the crystal and its
+     * top rounding over; it stands over the plate, so it shades the dial's edge from the side the light comes from;
+     * and it lies on the page, its shadow under it. On the GPU lit as the plate is; else drawn in gradients.
+     */
+    fun case(cv: Canvas, col: Colors, page: Int) {
+        // Its shadow on the page.
+        hp.style = Paint.Style.FILL
+        cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, CASE_OUT - .3f, Path.Direction.CW) })
+        hp.shader = RadialGradient(-LX * 1.5f, -LY * 2.5f, CASE_OUT + 6f, intArrayOf(Ui.alpha(0xFF000000.toInt(), if (col.dark) .7f else .3f), 0),
+            floatArrayOf((CASE_OUT - 1f) / (CASE_OUT + 6f), 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(-LX * 1.5f, -LY * 2.5f, CASE_OUT + 6f, hp); hp.shader = null
+        cv.restore()
+        if (gpu && android.os.Build.VERSION.SDK_INT >= 33) { Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page)); return }
+        val deg = Math.toDegrees(atan2(LY.toDouble(), LX.toDouble())).toFloat()
+        hp.style = Paint.Style.STROKE
+        hp.strokeWidth = CASE_OUT - CASE_IN
+        hp.shader = SweepGradient(0f, 0f, intArrayOf(0xFFE9ECF0.toInt(), 0xFF8A9099.toInt(), 0xFF5D636C.toInt(), 0xFF8A9099.toInt(), 0xFFE9ECF0.toInt()), null)
+            .apply { setLocalMatrix(Matrix().apply { setRotate(deg) }) }
+        cv.drawCircle(0f, 0f, (CASE_IN + CASE_OUT) / 2, hp); hp.shader = null
+        hp.strokeWidth = .5f; hp.color = Ui.alpha(0xFF000000.toInt(), .35f); cv.drawCircle(0f, 0f, CASE_IN + .25f, hp)
+        hp.style = Paint.Style.FILL
     }
 
     // The wheels and drums under the windows.
@@ -786,15 +814,15 @@ object Face {
         }
         tp.isFakeBoldText = false
         val black = 0xFF000000.toInt(); val white = 0xFFFFFFFF.toInt()
-        // The drum, a cylinder under the opening, lit from above: brightest where it turns up toward the light, a
-        // little past its crown, falling off as it turns away below; the plate's upper edge, standing over it, casts
-        // a soft shadow across its top.
+        // The drum lies under the plate, out of most of the room's light: a shade darker than the plate all over. Its
+        // face is barely curved across the opening, falling off a little toward the bottom as it turns away; the
+        // plate's upper edge, standing over it, casts a thin shadow across its top.
+        tp.shader = null; tp.color = Ui.alpha(black, if (col.dark) .15f else .1f); cv.drawRect(r, tp)
         tp.shader = LinearGradient(0f, r.top, 0f, r.bottom,
-            intArrayOf(Ui.alpha(white, if (col.dark) .05f else .16f), 0, Ui.alpha(black, .06f), Ui.alpha(black, .2f), Ui.alpha(black, .34f)),
-            floatArrayOf(0f, .35f, .6f, .85f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(0, 0, Ui.alpha(black, .16f)), floatArrayOf(0f, .7f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(r, tp)
-        tp.shader = LinearGradient(0f, r.top, 0f, r.top + w[3] * .7f,
-            intArrayOf(Ui.alpha(black, if (col.dark) .6f else .42f), Ui.alpha(black, .14f), 0), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+        tp.shader = LinearGradient(0f, r.top, 0f, r.top + w[3] * .45f,
+            intArrayOf(Ui.alpha(black, if (col.dark) .55f else .4f), Ui.alpha(black, .1f), 0), floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(r, tp)
         // And down its left wall, the light coming a little from the left.
         tp.shader = LinearGradient(r.left, 0f, r.left + w[3] * .5f, 0f, Ui.alpha(black, .25f), 0, Shader.TileMode.CLAMP)
