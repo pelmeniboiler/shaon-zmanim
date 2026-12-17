@@ -529,6 +529,18 @@ float sdBox2(float2 p, float2 c, float2 h, float r) {
     return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
 }
 
+/** A smooth union: a fillet of radius about k where two shapes meet. */
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+
+/** A lug's outer edge at y (from the centre, the upper right one): it tapers 2.5 units toward its end. */
+float lugOuter(float y) { return lugOut - 2.5 * clamp((y - 85.) / (lugEnd - 85.), 0., 1.); }
+
+/** The distance from a lug (upper right; q the point folded into that corner), its end's corners rounded. */
+float lugField(float2 q) {
+    float2 d = float2(max(lugIn - q.x, q.x - lugOuter(q.y)), q.y - lugEnd) + 2.6;
+    return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - 2.6;
+}
+
 float3 steel(float2 p, float3 n, float pr) {
     float3 v = normalize(up * 900. - float3(p, 30.));
     float nv = max(dot(n, v), .02);
@@ -567,12 +579,26 @@ half4 main(float2 p) {
         float cov = clamp(.5 - min(sc, st) / .35, 0., 1.);
         return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
     }
-    // The lugs: one shape, mirrored into the four corners.
+    // The lugs: one shape, mirrored into the four corners, grown out of the case's flank through a fillet.
     float2 q = abs(p);
     float yc = sqrt(max(caseR * caseR - q.x * q.x, 0.));
-    float sl = sdBox2(q, float2(.5 * (lugIn + lugOut), .5 * (yc - 6. + lugEnd)), float2(.5 * (lugOut - lugIn), .5 * (lugEnd - yc + 6.)), 2.6);
-    if (sl > .6 || length(p) < caseR - 3.) return half4(0.);
-    float u = (q.x - lugIn) / (lugOut - lugIn);
+    float sb = lugField(q);
+    float sl = smin(sb, length(q) - caseR, 5.);
+    if (sl > .6 || sb > 5.5 || length(p) < caseR - 3.) return half4(0.);
+    float cov = clamp(.5 - sl / .35, 0., 1.);
+    if (sb > 0.) {
+        // The fillet: the case's flank turning out into the lug, polished, falling away from both.
+        float2 e = float2(.25, 0.);
+        float2 g = float2(smin(lugField(q + e.xy), length(q + e.xy) - caseR, 5.) - smin(lugField(q - e.xy), length(q - e.xy) - caseR, 5.),
+                          smin(lugField(q + e.yx), length(q + e.yx) - caseR, 5.) - smin(lugField(q - e.yx), length(q - e.yx) - caseR, 5.));
+        g = normalize(g + float2(.0001, 0.)) * sign(p);
+        float tl = .35 + .95 * smoothstep(-5., 0., sl);
+        float3 fn = normalize(float3(g * sin(tl), cos(tl)));
+        float3 fc = steel(p, fn, .05);
+        return half4(half3(sqrt(shoulder(max(fc * keyFall(p), 0.))) * cov), half(cov));
+    }
+    float xo = lugOuter(q.y);
+    float u = (q.x - lugIn) / (xo - lugIn);
     float t = clamp((q.y - yc) / (lugEnd - yc), 0., 1.);
     // Across: the inner edge rounded, the top flat, the outer bevel at 40°.
     float ax = u < .07 ? -(1. - u / .07) * .95 : (u > .72 ? .7 : 0.);
@@ -587,7 +613,6 @@ half4 main(float2 p) {
     if (brushed) col *= 1. + .09 * (hashL(floor(q.x * 7.) + 11.) - .5) + .05 * (hashL(floor(q.x * 23.) + 5.) - .5);
     // The bevel's edge with the top: two finishes meeting, a fine line.
     col *= mix(1., .7, (1. - smoothstep(0., .015, abs(u - .72))) * step(q.y, lugEnd - 2.6));
-    float cov = clamp(.5 - sl / .35, 0., 1.);
     return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
 }
 """
@@ -596,10 +621,12 @@ half4 main(float2 p) {
     private val lugPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** The lugs and the crown (Face's measures), lit, drawn about the dial's centre (0, 0); [shape] the region they cover. */
-    fun lugs(cv: Canvas, shape: android.graphics.Path, lugIn: Float, lugOut: Float, lugEnd: Float, caseR: Float,
+    fun lugs(cv: Canvas, shape: android.graphics.Path, page: FloatArray, lugIn: Float, lugOut: Float, lugEnd: Float, caseR: Float,
              crownDeg: Float, crownA0: Float, crownA1: Float, crownHalf: Float, tubeHalf: Float) {
         val s = lugShader ?: RuntimeShader(LUGS).also { lugShader = it }
         lightsOn(s)
+        // Below the horizon a lug's sides and the crown's see the page (or the wrist), not the dial.
+        s.setFloatUniform("floorC", page[0] * .8f, page[1] * .8f, page[2] * .8f)
         s.setFloatUniform("lugIn", lugIn); s.setFloatUniform("lugOut", lugOut); s.setFloatUniform("lugEnd", lugEnd)
         s.setFloatUniform("caseR", caseR)
         val r = Math.toRadians(crownDeg.toDouble())

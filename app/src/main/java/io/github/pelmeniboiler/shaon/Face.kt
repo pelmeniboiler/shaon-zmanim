@@ -905,12 +905,12 @@ object Face {
     const val CASE_IN = 104.2f; const val CASE_OUT = 110f; private const val CASE_H = 7f
 
     /**
-     * The watch's head about the case: four lugs, 20 mm apart (the strap's width), each 2.2 mm wide, 46 mm lug to
-     * lug; the crown at 4 o'clock (tucked toward the wrist, as on many tool watches: at 3 it would stand past the
+     * The watch's head about the case: four lugs, 20 mm apart (the strap's width), each 2.9 mm wide at its root and
+     * tapering to 2.5 mm, grown out of the case's flank through a fillet, 46 mm lug to lug; the crown at 4 o'clock (tucked toward the wrist, as on many tool watches: at 3 it would stand past the
      * screen's edge), 4.4 mm across, 2.2 mm out of the case on its tube. No strap: a watch's head, as watches are
      * photographed for a catalogue. [HEAD_H] how tall it all is, with its shadow.
      */
-    private const val LUG_IN = 55f; private const val LUG_OUT = 67f; private const val LUG_END = 126.5f
+    private const val LUG_IN = 55f; private const val LUG_OUT = 71f; private const val LUG_END = 126.5f
     private const val CROWN_DEG = 30f; private const val CROWN_A0 = 111f; private const val CROWN_A1 = 122f
     private const val CROWN_HALF = 12f; private const val TUBE_HALF = 4.2f
     const val HEAD_H = 2 * (LUG_END + 4f)
@@ -954,7 +954,7 @@ object Face {
         cv.drawCircle(-LX * .2f, -LY * .3f, CASE_OUT, hp); hp.maskFilter = null; hp.style = Paint.Style.FILL
         cv.restore()
         if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
-            Plate.lugs(cv, head(.6f), LUG_IN, LUG_OUT, LUG_END, CASE_OUT, CROWN_DEG, CROWN_A0, CROWN_A1, CROWN_HALF, TUBE_HALF)
+            Plate.lugs(cv, head(6f), lin(page), LUG_IN, LUG_OUT, LUG_END, CASE_OUT, CROWN_DEG, CROWN_A0, CROWN_A1, CROWN_HALF, TUBE_HALF)
             Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page)); return
         }
         // Without the shader: the lugs and crown in steel's greys, lighter on the key's side.

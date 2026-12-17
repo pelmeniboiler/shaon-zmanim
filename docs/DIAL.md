@@ -55,8 +55,9 @@ crystal and a rounded top, f0 (.56, .57, .58); its shadow on the dial from the h
 traced to its wall; its shadow on the page, and a fine line of contact where it meets it.
 
 **Lugs and crown.** The head of the watch, as catalogues photograph it, without a strap. Four lugs, 20 mm
-apart (the strap's width), 46 mm lug to lug: their tops are brushed along their length, with a polished bevel
-down each outer side and the inner edge rounded, and they bend down toward the wrist. The crown is at 4
+apart (the strap's width), 46 mm lug to lug, each 2.9 mm wide at its root, tapering to 2.5 mm. They grow out
+of the case's flank through a polished fillet. Their tops are brushed along their length, with a polished
+bevel down each outer side and the inner edge rounded, and they bend down toward the wrist. The crown is at 4
 o'clock, tucked toward the wrist as on many tool watches; at 3 o'clock it would stand past the edge of the
 screen. It is 4.4 mm across, fluted between polished, rounded ends, on its tube. *Drawn:* `Plate.LUGS`, the
 same steel and studio as the case; their shadows on the page. The view is as tall as the head; the e-ink look
@@ -207,7 +208,7 @@ each part could be made at that size:
 | Part | Size | Could it be made? |
 |---|---|---|
 | Case and bezel | 40 mm; bezel 1.05 mm wide, 1.27 mm over the dial | Yes: turned 316L, polished |
-| Lugs | 20 mm apart, 2.2 mm wide, 46 mm lug to lug | Yes: forged with the case, brushed and polished |
+| Lugs | 20 mm apart, 2.9 mm wide tapering to 2.5, 46 mm lug to lug | Yes: forged with the case, brushed and polished |
 | Crown | 4.4 mm across, 2.2 mm out of the case at 4 o'clock | Yes |
 | Dial | 37.8 mm, about 0.5 mm brass | Yes |
 | Raised chapter ring | 3.0 mm wide, its step 0.08 mm | Yes: stamped |
