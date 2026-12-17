@@ -197,6 +197,28 @@ class ScreenshotTest {
         File(File("build/screens").apply { mkdirs() }, "tilts.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /**
+     * One dial, large, to judge its materials by: at a phone's own size (1080 pixels across, as a 6.1" phone at
+     * xxhdpi draws it) and at twice that, as through a loupe. A morning in Jerusalem, the hand clear of the windows.
+     */
+    private fun closeup(name: String) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val t = java.time.Instant.parse("2026-12-17T08:10:00Z").toEpochMilli()
+        for (size in listOf(1080, 2160)) {
+            val b = gpu(size, size) { cv ->
+                cv.drawColor(Ui.pal(app).pageTop)
+                val d = DialView(app)
+                d.t = t; d.now = Zmanim.now(t, Place.JERUSALEM.lat, Place.JERUSALEM.lon); d.place = Place.JERUSALEM
+                d.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY))
+                d.layout(0, 0, size, size)
+                d.draw(cv)
+            }
+            File(File("build/screens").apply { mkdirs() }, "$name-$size.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+    @Test fun closeupLight() = closeup("dial-light")
+    @Test @Config(qualifiers = "w411dp-h1600dp-night-xxhdpi") fun closeupDark() = closeup("dial-dark")
+
     /** The dial at set moments in Jerusalem: the lunisolar wheel through a day and a month. */
     @Test fun dials() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()

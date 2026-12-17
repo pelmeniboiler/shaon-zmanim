@@ -48,7 +48,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true
+        // The close-ups bake the dial at twice a phone's size.
+        unitTests.all { it.maxHeapSize = "4g" }
+    }
 }
 
 dependencies {
