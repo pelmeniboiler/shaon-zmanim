@@ -1000,7 +1000,7 @@ object Face {
         cv.restore()
         if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
             Plate.lugs(cv, head(15f), lin(page), LUG_IN, LUG_OUT, LUG_END, CASE_OUT, CROWN_DEG, CROWN_A0, CROWN_A1, CROWN_HALF, TUBE_HALF)
-            Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page), LUG_IN, LUG_OUT); return
+            Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page), LUG_IN, LUG_OUT, REHAUT, REHAUT_H); return
         }
         // Without the shader: the lugs and crown in steel's greys, lighter on the key's side.
         cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, CASE_OUT - 1f, Path.Direction.CW) })

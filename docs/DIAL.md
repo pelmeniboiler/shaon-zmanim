@@ -47,7 +47,7 @@ An outline drawn round a part is almost never what a watch has. Where a real dia
 | A thin bright ring at a step | The step's polished chamfer, catching the light |
 | A grey ring round a sunk counter | The counter's step: its wall mirrors the counter's floor and the plate across it |
 | A frame round a window | The opening's polished bevel, or an applied metal frame |
-| A dark crescent at the dial's edge | The case's shadow: its bezel stands over the dial |
+| A dark crescent at the dial's edge | The case's shadow: its bezel stands over the dial; or the rehaut's slope, turned from the light |
 | The crease down a dauphine hand | Two flat polished facets meeting, one lit and one not: no line at all |
 
 What the renderer used to draw, and doesn't now: black rings round the counters and at the window edges (the
@@ -110,6 +110,16 @@ and read as a drawn outline. The fill is a lacquer (a pigment lit by the room un
 .04), and its meniscus catches the softbox along one side of each stroke. The counters' batons are roofs: a
 ridge down each, two facets falling about 25°, one lit and one dark, so they read as solid metal, not as a
 frame round a hole.
+
+**Rehaut.** The ring between the dial's edge and the crystal, standing on the dial: brass, turned to a cone that
+rises at about 47° from just past the batons' ends to the crystal's edge under the bezel, 0.9 mm, and lacquered
+in the dial's colour (silver on the light dial, blue on the dark). It hides the gap between dial and case and
+carries the minute track, so the track sits up near the eye and is read without parallax. Its face is turned in
+toward the centre, so round the dial it faces every way: bright where it faces the key (at the bottom), shaded
+at the top, where it faces away and the bezel stands over it, but never black: it faces the dial too, which
+lights it. *Drawn:* a cone in the height map, its foot a hair rounded where the lacquer meets the dial; its share
+of each pixel rides in the height map's blue channel, and the shader lights it as glossy lacquer, plus the light
+the dial throws back. (Before, the dial's edge only fell away a quarter of a millimetre, and the track lay flat.)
 
 **Printed tracks.** The minute track and the counters' scales: pad-printed (a silicone pad lifts ink from an
 etched plate and sets it down), a few microns of lacquer ink, crisp and satin. *Drawn:* over the lit plate, as
@@ -222,6 +232,7 @@ each part could be made at that size:
 | Lugs | 20 mm apart, 2.9 mm wide tapering to 2.5, 46 mm lug to lug | Yes: forged with the case, brushed and polished |
 | Crown | 4.4 mm across, 2.2 mm out of the case at 4 o'clock | Yes |
 | Dial | 37.8 mm, about 0.5 mm brass | Yes |
+| Rehaut | 0.84 mm wide seen from above, 0.9 mm tall, at about 47°; the track's lines 0.08 mm, the hours' 0.15 mm | Yes: turned brass, lacquered, printed on a pad that takes the cone's shape |
 | Raised chapter ring | 3.0 mm wide, its step 0.08 mm | Yes: stamped |
 | Applied numerals | about 2 mm tall, strokes 0.45 to 0.55 mm, 0.17 mm thick; gold rim 0.08 mm round a lacquer cell about 0.3 mm wide | Yes, hard: as fine as Rolex's lume-filled numerals; each held by one or two feet about 0.2 mm through |
 | Batons | 1.8 × 0.64 mm; the pair at the top 0.24 mm apart | Yes |

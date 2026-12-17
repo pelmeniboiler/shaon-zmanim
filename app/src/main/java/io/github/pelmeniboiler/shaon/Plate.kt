@@ -419,21 +419,26 @@ half4 main(float2 p) {
      */
     internal const val CASE = COMMON + """
 uniform float rIn; uniform float rOut; uniform float H; uniform float3 page; uniform float lugIn; uniform float lugOut;
+uniform float reh; uniform float rehH;
 
-float wallShadow(float2 p, float r, float3 d, float soft) {
+// The bezel's wall stands [hw] over this place: is the light from [d] cut off by it?
+float wallShadow(float2 p, float r, float3 d, float soft, float hw) {
     float2 u = d.xy / max(length(d.xy), .001);
     float pd = dot(p, u);
     float t = -pd + sqrt(max(pd * pd - (r * r - rIn * rIn), 0.));
     float rise = t * d.z / max(length(d.xy), .001);
-    return 1. - smoothstep(H * (1. - soft), H * (1. + soft), rise);
+    return 1. - smoothstep(hw * (1. - soft), hw * (1. + soft), rise);
 }
 
 half4 main(float2 p) {
     float r = length(p);
     if (r < rIn) {
+        // On the rehaut the place stands nearer the bezel's top, so less of it is in the bezel's shadow; where the
+        // rehaut meets the bezel, the crevice under the crystal's edge.
+        float hp = rehH * clamp((r - reh) / (rIn - reh), 0., 1.);
         float lum = clamp(dot(hc, float3(.3, .55, .15)), 0., 1.);
-        float a = wallShadow(p, r, hl, .3) * lum * .42 + wallShadow(p, r, L, .55) * .32;
-        a = max(a, .32 * (1. - smoothstep(0., 3., rIn - r)));
+        float a = wallShadow(p, r, hl, .3, H - hp) * lum * .42 + wallShadow(p, r, L, .55, H - hp) * .32;
+        a = max(a, .3 * (1. - smoothstep(0., .7, rIn - r)));
         return half4(0., 0., 0., half(clamp(a, 0., .7)));
     }
     float2 u = p / r;
@@ -672,14 +677,18 @@ half4 main(float2 p) {
 
     private var caseShader: RuntimeShader? = null
 
-    /** The case, drawn about the dial (centred at 0, 0): from radius [rIn] to [rOut], [h] above the plate; [page] what lies about it. */
-    fun case(cv: Canvas, rIn: Float, rOut: Float, h: Float, page: FloatArray, lugIn: Float, lugOut: Float) {
+    /**
+     * The case, drawn about the dial (centred at 0, 0): from radius [rIn] to [rOut], [h] above the plate; [page] what
+     * lies about it; the rehaut rising from [reh] to [rehH] under the bezel.
+     */
+    fun case(cv: Canvas, rIn: Float, rOut: Float, h: Float, page: FloatArray, lugIn: Float, lugOut: Float, reh: Float, rehH: Float) {
         val s = caseShader ?: RuntimeShader(CASE).also { caseShader = it }
         lightsOn(s)
         // Below the horizon the case's outer flank sees the page it lies on, not a dial.
         s.setFloatUniform("floorC", page[0] * .8f, page[1] * .8f, page[2] * .8f)
         s.setFloatUniform("rIn", rIn); s.setFloatUniform("rOut", rOut); s.setFloatUniform("H", h)
         s.setFloatUniform("lugIn", lugIn); s.setFloatUniform("lugOut", lugOut)
+        s.setFloatUniform("reh", reh); s.setFloatUniform("rehH", rehH)
         s.setFloatUniform("page", page[0], page[1], page[2])
         casePaint.shader = s
         val ring = android.graphics.Path().apply {
