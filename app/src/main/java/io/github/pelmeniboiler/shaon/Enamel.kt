@@ -67,7 +67,7 @@ object Enamel {
         val lum = ((c shr 16 and 255) * .3f + (c shr 8 and 255) * .59f + (c and 255) * .11f).toInt()
         c = mix(c, (0xFF shl 24) or (lum shl 16) or (lum shl 8) or lum, .18f)
         // The enamel is never quite even: a little mottled where it was laid and fired.
-        val k = 1 + grain * .045f
+        val k = 1 + grain * .04f
         fun ch(v: Int) = ((v and 255) * k).toInt().coerceIn(0, 255)
         return (0xFF shl 24) or (ch(c shr 16) shl 16) or (ch(c shr 8) shl 8) or ch(c)
     }
@@ -94,7 +94,8 @@ object Enamel {
             // Round from the sun at the top: the disc's angle from straight up.
             val phi = Math.toDegrees(atan2(x.toDouble(), -y.toDouble())).toFloat()
             val h = ((r - r0) / (r1 - r0)).coerceIn(0f, 1f)
-            val grain = noise(x * 1.7f, y * 1.7f, 3) + noise(x * 6f, y * 6f, 5) * .5f
+            // The mottle is broad, where the powder lay thicker or thinner and fired a shade apart; fine noise reads as a filter.
+            val grain = noise(x * 1.3f, y * 1.3f, 3) + noise(x * 3.5f, y * 3.5f, 5) * .2f
             pix[yy * n + xx] = sky(phi, h, grain)
             // The applied sun: a flat boss, frosted (sablé: blasted with fine sand, so it glows and never glints), its
             // edge a narrow polished bevel; and twelve wedge rays, long and short, each two polished facets meeting at

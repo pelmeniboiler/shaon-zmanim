@@ -537,8 +537,10 @@ object Face {
         // with a bar between them; its edges polished, inside and out.
         val fo = sdBox(x, y, FRAME, FRAME_R)
         if (fo < 0f) {
-            val up = min(smooth(0f, .35f, sd), smooth(0f, .35f, -fo))
-            g[0] = .95f * up; g[1] = M_PIECE.toFloat(); return
+            // As the pieces are cut: a wall, then a diamond-cut chamfer at 27° on each edge, a flat polished top
+            // between (a rounded profile mirrored everything at once and looked puffy, like chrome on a button).
+            val dd = min(sd, -fo)
+            g[0] = .72f * smooth(0f, .22f, dd) + .23f * ((dd - .22f) / .45f).coerceIn(0f, 1f); g[1] = M_PIECE.toFloat(); return
         }
         // The openings' chamfer, polished, at 30°: steep enough to read as a cut, shallow enough to mirror the room above
         // the horizon (at 45° it mirrors only the horizon, an even grey that reads as a drawn outline).
@@ -576,7 +578,7 @@ object Face {
      * face is flat, brushed.
      */
     private fun pieceH(d: Float): Float {
-        val wall = ((d + .12f) / .12f).coerceIn(0f, 1f) * .72f
+        val wall = ((d + .26f) / .26f).coerceIn(0f, 1f) * .72f
         val cham = (d / RIM).coerceIn(0f, 1f) * .23f
         return wall + cham
     }
@@ -858,6 +860,14 @@ object Face {
         hp.maskFilter = null
         cv.restore()
         hp.style = Paint.Style.FILL; hp.shader = null
+        // The softbox itself, mirrored by the glass's flat top: a big pale panel, soft-edged (the lens is focused on
+        // the dial, past it), a few percent bright, faintly violet with the coat; it slides as the phone tips.
+        cv.save(); cv.translate(LX * 52f + ox * .8f, LY * 52f + oy * .8f); cv.rotate(deg - 90f)
+        hp.color = Ui.alpha(veil, if (col.dark) .07f else .045f)
+        hp.maskFilter = android.graphics.BlurMaskFilter(9f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        cv.drawRoundRect(RectF(-38f, -15f, 38f, 15f), 6f, 6f, hp)
+        hp.maskFilter = null
+        cv.restore()
         // Dust on the glass, a millimetre and a half over the dial the lens is focused on, so a little soft: it scatters
         // the light, bright motes on the dark dial, greyish on the silver; and one fibre.
         val mote = if (col.dark) 0xFFD8DCE6.toInt() else 0xFF8A8C92.toInt()
@@ -872,13 +882,6 @@ object Face {
         hp.style = Paint.Style.STROKE; hp.strokeWidth = .16f; hp.color = Ui.alpha(mote, if (col.dark) .4f else .28f)
         cv.drawPath(Path().apply { moveTo(-61f, 47f); cubicTo(-57f, 44f, -55.5f, 48.5f, -52f, 45.5f); quadTo(-50f, 44f, -49.2f, 46.4f) }, hp)
         hp.maskFilter = null; hp.style = Paint.Style.FILL; hp.xfermode = null
-        // The film's grain over all of it: fine, faint, fixed.
-        hp.shader = BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-            setLocalMatrix(Matrix().apply { setScale(.11f, .11f) })
-        }
-        hp.xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
-        cv.drawCircle(0f, 0f, R, hp)
-        hp.xfermode = null; hp.shader = null
         // The edge: a dark line where the crystal meets the bezel, and the caustic across from the light.
         hp.style = Paint.Style.STROKE
         if (!gpu) { hp.strokeWidth = 1.2f; hp.color = Ui.alpha(0xFF000000.toInt(), if (col.dark) .5f else .25f); cv.drawCircle(0f, 0f, R - .5f, hp) }
@@ -886,7 +889,27 @@ object Face {
         hp.shader = SweepGradient(0f, 0f, intArrayOf(0, Ui.alpha(Ui.blend(0xFFFFFFFF.toInt(), light.color, .3f), .55f), 0), floatArrayOf(.0f, .06f, .12f))
             .apply { setLocalMatrix(Matrix().apply { setRotate(deg - 21.6f) }) }
         cv.drawCircle(0f, 0f, R - 2.2f, hp)
+        // Where the glass's edge meets the bezel on the key's side, its polished bevel catches the softbox: a hairline.
+        hp.strokeWidth = .45f
+        hp.shader = SweepGradient(0f, 0f, intArrayOf(0, Ui.alpha(0xFFFFFFFF.toInt(), if (col.dark) .7f else .85f), 0), floatArrayOf(0f, .09f, .18f))
+            .apply { setLocalMatrix(Matrix().apply { setRotate(deg - 180f - 32f) }) }
+        cv.drawCircle(0f, 0f, R - .35f, hp)
         hp.shader = null; hp.style = Paint.Style.FILL
+        cv.restore()
+    }
+
+    /**
+     * The sensor's grain over the whole watch (not the page about it, which is the app's): one grain to a pixel of
+     * the screen, [pxPerUnit] the canvas's scale, a few levels either way, fixed.
+     */
+    fun film(cv: Canvas, pxPerUnit: Float) {
+        cv.save(); cv.clipPath(Path().apply { addCircle(0f, 0f, CASE_OUT + .5f, Path.Direction.CW); addPath(head(1f)) })
+        hp.shader = BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+            setLocalMatrix(Matrix().apply { setScale(1f / pxPerUnit, 1f / pxPerUnit) })
+        }
+        hp.xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
+        cv.drawRect(-120f, -135f, 120f, 135f, hp)
+        hp.xfermode = null; hp.shader = null
         cv.restore()
     }
 
@@ -895,7 +918,7 @@ object Face {
     private fun grain(): Bitmap = grainBmp ?: run {
         val n = 256; val px = IntArray(n * n)
         for (i in 0 until n * n) {
-            val g = ((Sky.hash(i % n, i / n, 1717) + Sky.hash(i % n, i / n, 2929) - 1f) * 5f + 128f).toInt().coerceIn(0, 255)
+            val g = ((Sky.hash(i % n, i / n, 1717) + Sky.hash(i % n, i / n, 2929) - 1f) * 9f + 128f).toInt().coerceIn(0, 255)
             px[i] = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
         }
         Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, n, 0, 0, n, n) }
@@ -937,15 +960,17 @@ object Face {
         // Its shadow on the page.
         hp.style = Paint.Style.FILL
         cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, CASE_OUT - .3f, Path.Direction.CW) })
-        hp.shader = RadialGradient(-LX * 1.5f, -LY * 2.5f, CASE_OUT + 6f, intArrayOf(Ui.alpha(0xFF000000.toInt(), if (col.dark) .7f else .3f), 0),
-            floatArrayOf((CASE_OUT - 1f) / (CASE_OUT + 6f), 1f), Shader.TileMode.CLAMP)
-        cv.drawCircle(-LX * 1.5f, -LY * 2.5f, CASE_OUT + 6f, hp); hp.shader = null
+        // The case stands some 10 mm off the page under a key 40° up: its shadow is thrown well off to the side away
+        // from the key, and softened by the softbox's size.
+        hp.shader = RadialGradient(-LX * 3.2f, -LY * 4.4f, CASE_OUT + 9f, intArrayOf(Ui.alpha(0xFF000000.toInt(), if (col.dark) .7f else .32f), 0),
+            floatArrayOf((CASE_OUT - 1f) / (CASE_OUT + 9f), 1f), Shader.TileMode.CLAMP)
+        cv.drawCircle(-LX * 3.2f, -LY * 4.4f, CASE_OUT + 9f, hp); hp.shader = null
         // The lugs' and the crown's: they stand lower than the bezel, so theirs falls nearer; and where each meets the
         // page, a fine dark line of contact.
         val black = 0xFF000000.toInt()
         headShade.maskFilter = android.graphics.BlurMaskFilter(2.4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
         headShade.color = Ui.alpha(black, if (col.dark) .6f else .26f)
-        cv.save(); cv.translate(-LX * 1.1f, -LY * 1.8f); cv.drawPath(head(.4f), headShade); cv.restore()
+        cv.save(); cv.translate(-LX * 2.2f, -LY * 3.4f); cv.drawPath(head(.4f), headShade); cv.restore()
         headShade.maskFilter = android.graphics.BlurMaskFilter(.5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
         headShade.color = Ui.alpha(black, if (col.dark) .5f else .22f)
         cv.save(); cv.translate(-LX * .2f, -LY * .3f); cv.drawPath(head(), headShade); cv.restore()
@@ -954,8 +979,8 @@ object Face {
         cv.drawCircle(-LX * .2f, -LY * .3f, CASE_OUT, hp); hp.maskFilter = null; hp.style = Paint.Style.FILL
         cv.restore()
         if (gpu && android.os.Build.VERSION.SDK_INT >= 33) {
-            Plate.lugs(cv, head(6f), lin(page), LUG_IN, LUG_OUT, LUG_END, CASE_OUT, CROWN_DEG, CROWN_A0, CROWN_A1, CROWN_HALF, TUBE_HALF)
-            Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page)); return
+            Plate.lugs(cv, head(15f), lin(page), LUG_IN, LUG_OUT, LUG_END, CASE_OUT, CROWN_DEG, CROWN_A0, CROWN_A1, CROWN_HALF, TUBE_HALF)
+            Plate.case(cv, CASE_IN, CASE_OUT, CASE_H, lin(page), LUG_IN, LUG_OUT); return
         }
         // Without the shader: the lugs and crown in steel's greys, lighter on the key's side.
         cv.save(); cv.clipOutPath(Path().apply { addCircle(0f, 0f, CASE_OUT - 1f, Path.Direction.CW) })
@@ -1114,7 +1139,8 @@ object Face {
      * from the light at [lx], [ly] and down from the room's; its two facets lit as they face it.
      */
     fun hand(cv: Canvas, deg: Float, lx: Float, ly: Float, col: Colors) {
-        val ox = -lx * 1.2f - LX * 1.6f; val oy = -ly * 1.2f - LY * 1.6f
+        // A millimetre over the plate, under a key some 40° up: its shadow lies a millimetre off, soft.
+        val ox = -lx * 2.2f - LX * 3f; val oy = -ly * 2.2f - LY * 3f
         cv.save(); cv.translate(ox, oy); cv.rotate(deg)
         hp.alpha = if (col.dark) 200 else 105
         cv.drawBitmap(handShadow(), null, RectF(-8f, -98f, 8f, 18f), hp)

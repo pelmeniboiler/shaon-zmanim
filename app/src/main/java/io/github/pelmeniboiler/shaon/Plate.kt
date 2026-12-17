@@ -62,7 +62,10 @@ float3 studio(float3 r, float pr, float sh) {
     float ka = dot(rh, kh) / max(length(rh) * length(kh), .001);
     float3 below = mix(floorC, caseC, smoothstep(-.3 - pr * .4, 0., z));
     float3 flags = mix(below, float3(.03), smoothstep(-.02 - pr * .2, .05 + pr * .2, z));
-    float hem = smoothstep(.34 - pr * .3, .74 + pr * .2, z);
+    // The diffuser is a panel over the set, not a dome: it fills only the sky above some 35° from the lens's axis
+    // (z over .55), and below it the flags are black, so a polished face turned more than about 25° from flat sees
+    // black, or the softbox, or the strip: steel reads as a mirror of the set, white against black, not as grey.
+    float hem = smoothstep(.55 - pr * .3, .84 + pr * .15, z);
     // Low in the hem (what a chamfer, a bevel or a facet sees) the diffuser is lit from the key's side and falls
     // away round the other: a polished cut is bright on one side, dark on the other, as in any studio photograph.
     // Overhead (what the flat plate sees) the falloff is gentler.
@@ -313,7 +316,10 @@ half4 main(float2 p) {
         float pr = clamp(rough + .3 * spread, .03, 1.);
         float al = pr * pr;
         pr = sqrt(sqrt(clamp(al * al + kernel(p, n), 0., 1.)));
-        col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao * darkMode * .35);
+        // The plate's grain scatters the key broadly (silvering is half matte), so where a piece stands between the
+        // plate and the softbox its shadow tells, whichever way the plate reflects: some two fifths of its light.
+        col += (1. - mirror) * (finish(p, n, mn, v, t2, f0, pr, aniso, 1., ao, vis, vh3) + glints(p, n, v, f0, vis, vh3) * ao * darkMode * .35)
+            * (.6 + .4 * vis);
     }
     if (mirror > .01) {
         // The applied pieces, stamped from 18k white gold, rhodium-plated, their edges polished (a diamond-cut chamfer)
@@ -402,7 +408,7 @@ half4 main(float2 p) {
      * from the side they come from, and at the wall's foot the dial sees less of the room.
      */
     internal const val CASE = COMMON + """
-uniform float rIn; uniform float rOut; uniform float H; uniform float3 page;
+uniform float rIn; uniform float rOut; uniform float H; uniform float3 page; uniform float lugIn; uniform float lugOut;
 
 float wallShadow(float2 p, float r, float3 d, float soft) {
     float2 u = d.xy / max(length(d.xy), .001);
@@ -425,6 +431,10 @@ half4 main(float2 p) {
     // The profile across: the chamfer, a fifth of the way, tilted 42° in; then the top, rounding over from 8° in to
     // 78° out at the outer edge.
     float th = s < .2 ? -.73 : mix(-.14, 1.36, pow((s - .2) / .8, 1.4));
+    // Over a lug's root the case doesn't fall away: its top runs on into the lug's, one forging.
+    float2 ap = abs(p);
+    float lg = (1. - smoothstep(0., 2.5, max(lugIn - ap.x, ap.x - lugOut))) * smoothstep(40., 60., ap.y);
+    th = mix(th, min(th, .1), lg * smoothstep(.4, .7, s));
     float3 n = normalize(float3(u * sin(th), cos(th)));
     float3 v = normalize(up * 900. - float3(p, 30.));
     float nv = max(dot(n, v), .02);
@@ -438,7 +448,7 @@ half4 main(float2 p) {
     col += hc * min(D * .25 / (lh * lh), 40.) * (f0 + (1. - f0) * pow(1. - lh, 5.)) * max(dot(n, hl), 0.) * 1.4;
     // A fine dark line where the chamfer turns over into the top, as two polished faces meet.
     col *= mix(1., .55, 1. - smoothstep(0., .06, abs(s - .2)));
-    float cov = smoothstep(rIn - .35, rIn + .35, r) * smoothstep(rOut + .4, rOut - .4, r);
+    float cov = smoothstep(rIn - .35, rIn + .35, r) * mix(smoothstep(rOut + .4, rOut - .4, r), 1., lg);
     return half4(half3(sqrt(shoulder(max(col * keyFall(p), 0.))) * cov), half(cov));
 }
 """
@@ -464,6 +474,14 @@ half4 main(float2 p) {
     float c = cos(rot); float s = sin(rot);
     float2 q = float2(c * p.x + s * p.y, -s * p.x + c * p.y);
     half4 P = paint.eval(q); half4 G = goldm.eval(q);
+    // The applied sun stands a tenth of a millimetre proud: its shadow falls away from the key, short and soft.
+    float2 so = -normalize(L.xy) * .7;
+    float2 sq = float2(c * so.x + s * so.y, -s * so.x + c * so.y);
+    float sun = 0.;
+    for (int i = 0; i < 3; i++) {
+        half4 S = goldm.eval(q - sq * (.6 + .4 * float(i)));
+        sun += float(S.a) * step(.4, float(S.b) / max(float(S.a), .004)) / 3.;
+    }
     float r = max(length(p), .001);
     float u = clamp((r - .5 * (r0 + r1)) / (.5 * (r1 - r0)), -1.2, 1.2);
     float3 n = normalize(float3(p / r * u * .1, 1.));
@@ -478,7 +496,7 @@ half4 main(float2 p) {
     float D = .0009 / (PI * pow(nh * nh * (.0009 - 1.) + 1., 2.));
     gloss += hc * min(D * .25 / (lh * lh), 40.) * (.04 + .96 * pow(1. - lh, 5.)) * max(dot(n, hl), 0.) * 1.4;
     // Under the plate, the disc sees less of the room than the plate does.
-    float3 col = alb * E * .8 * (1. - Fc) + gloss;
+    float3 col = (alb * E * .8 * (1. - Fc) + gloss) * (1. - .45 * sun);
     float ga = float(G.a);
     if (ga > .01) {
         float2 gxy = float2(G.r, G.g) / ga * 2. - 1.;
@@ -583,16 +601,16 @@ half4 main(float2 p) {
     float2 q = abs(p);
     float yc = sqrt(max(caseR * caseR - q.x * q.x, 0.));
     float sb = lugField(q);
-    float sl = smin(sb, length(q) - caseR, 5.);
-    if (sl > .6 || sb > 5.5 || length(p) < caseR - 3.) return half4(0.);
+    float sl = smin(sb, length(q) - caseR, 14.);
+    if (sl > .6 || sb > 14. || length(p) < caseR - 3.) return half4(0.);
     float cov = clamp(.5 - sl / .35, 0., 1.);
     if (sb > 0.) {
         // The fillet: the case's flank turning out into the lug, polished, falling away from both.
         float2 e = float2(.25, 0.);
-        float2 g = float2(smin(lugField(q + e.xy), length(q + e.xy) - caseR, 5.) - smin(lugField(q - e.xy), length(q - e.xy) - caseR, 5.),
-                          smin(lugField(q + e.yx), length(q + e.yx) - caseR, 5.) - smin(lugField(q - e.yx), length(q - e.yx) - caseR, 5.));
+        float2 g = float2(smin(lugField(q + e.xy), length(q + e.xy) - caseR, 14.) - smin(lugField(q - e.xy), length(q - e.xy) - caseR, 14.),
+                          smin(lugField(q + e.yx), length(q + e.yx) - caseR, 14.) - smin(lugField(q - e.yx), length(q - e.yx) - caseR, 14.));
         g = normalize(g + float2(.0001, 0.)) * sign(p);
-        float tl = .35 + .95 * smoothstep(-5., 0., sl);
+        float tl = .1 + 1.2 * smoothstep(-3.5, 0., sl);
         float3 fn = normalize(float3(g * sin(tl), cos(tl)));
         float3 fc = steel(p, fn, .05);
         return half4(half3(sqrt(shoulder(max(fc * keyFall(p), 0.))) * cov), half(cov));
@@ -644,12 +662,13 @@ half4 main(float2 p) {
     private var caseShader: RuntimeShader? = null
 
     /** The case, drawn about the dial (centred at 0, 0): from radius [rIn] to [rOut], [h] above the plate; [page] what lies about it. */
-    fun case(cv: Canvas, rIn: Float, rOut: Float, h: Float, page: FloatArray) {
+    fun case(cv: Canvas, rIn: Float, rOut: Float, h: Float, page: FloatArray, lugIn: Float, lugOut: Float) {
         val s = caseShader ?: RuntimeShader(CASE).also { caseShader = it }
         lightsOn(s)
         // Below the horizon the case's outer flank sees the page it lies on, not a dial.
         s.setFloatUniform("floorC", page[0] * .8f, page[1] * .8f, page[2] * .8f)
         s.setFloatUniform("rIn", rIn); s.setFloatUniform("rOut", rOut); s.setFloatUniform("H", h)
+        s.setFloatUniform("lugIn", lugIn); s.setFloatUniform("lugOut", lugOut)
         s.setFloatUniform("page", page[0], page[1], page[2])
         casePaint.shader = s
         val ring = android.graphics.Path().apply {

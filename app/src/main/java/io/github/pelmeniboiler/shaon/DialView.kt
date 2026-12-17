@@ -282,6 +282,7 @@ class DialView(c: Context) : View(c) {
         }
         Face.crystal(cv, lit, col, tilt)
         Face.case(cv, col, Ui.pal(context).pageTop)
+        Face.film(cv, s)
         cv.restore()
     }
 
